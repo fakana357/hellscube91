@@ -284,6 +284,7 @@ function clickCard(c){
   }
   if(G.mode==='bottom'&&c.zone==='hand'){sel.has(c.id)?sel.delete(c.id):sel.size<G.mull&&sel.add(c.id);return render()}
   if(G.paying&&G.paying.i!==0)return;
+  if(G.view&&G.paying&&c.ctrl===0&&c.zone==='bf'){if(canUndoMana(c))return undoMana(c);const ms=playable(0,c).filter(o=>o.mana);if(!ms.length)return;if(ms.length===1)return runOpt(c,ms[0]);return showMenu(esc(dname(chars(c).name)),ms.map(o=>[o.label,()=>runOpt(c,o)]))}
   if(G.paying&&c.ctrl===0&&c.zone==='bf'){if(canUndoMana(c)){undoMana(c);return render()}const ms=abilities(c).map((ab,k)=>[ab,k]).filter(([ab])=>ab.mana&&canActivate(0,c,ab));if(!ms.length)return;
     if(ms.length===1)return activate(0,c,ms[0][1],render);return ask(0,{kind:'choice',prompt:`${esc(dname(chars(c).name))}: which mana ability?`,options:ms.map(([ab])=>ab.label),cancel:true},k=>{if(k!=null)activate(0,c,ms[k][1],render);else render()})}
   if(G.prio===0)humanUse(c);
@@ -308,6 +309,10 @@ function newGame(o){
   $('tinfo').textContent=o.label;$('minfo').textContent=`Game ${o.game}`;
   show('duel');
   newGameState(o);
+  if(o.lostPrev&&(o.lostPrev[0]||o.lostPrev[1])){const L=o.lostPrev[0]?0:1;log(`${PN(L)} lost the previous game and chooses who plays first.`);
+    if(L===0){G.dec=0;G.mode='playdraw';return render()}
+    if(G.p[1].remote)return ask(1,{kind:'choice',prompt:'You lost the previous game. Play or draw?',options:['Play','Draw'],ai:()=>0},v=>{G.first=v===1?0:1;log(`${PN(1)} chooses to ${v===1?'draw':'play'} first.`);deal()});
+    log(`${PN(1)} chooses to play first.`);G.first=1;return deal()}
   let a,b;do{a=1+(Math.random()*20|0);b=1+(Math.random()*20|0)}while(a===b);
   log(`${PN(0)} rolled a ${a}.`);log(`${PN(1)} rolled a ${b}.`);
   if(a>b){G.dec=0;G.mode='playdraw';render()}
@@ -478,12 +483,13 @@ function moveZoom(e){const z=$('zoom'),w=z.offsetWidth,h=z.offsetHeight,g=22;
   let y=e.clientY-h/2;y=Math.max(8,Math.min(innerHeight-h-8,y));z.style.left=x+'px';z.style.top=y+'px'}
 $('app').addEventListener('click',e=>{const b=e.target.closest('.zt');if(b&&G)toggleZone(+b.dataset.p,b.dataset.z)});
 $('pbtns').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)pbH[+b.dataset.k]()});
-$('steps').addEventListener('click',e=>{const d=e.target.closest('.mk');if(!d)return;const set=stops[d.dataset.st];set.has(d.dataset.id)?set.delete(d.dataset.id):set.add(d.dataset.id);renderBar()});
-$('bMenu').onclick=()=>modal('Game','The game is kept and can be resumed.',[['Back to Event',()=>show('event'),1],['Main Menu',()=>show('menu')],['Close',()=>{}]]);
+$('steps').addEventListener('click',e=>{const d=e.target.closest('.mk');if(!d)return;const set=stops[d.dataset.st];set.has(d.dataset.id)?set.delete(d.dataset.id):set.add(d.dataset.id);renderBar();if(G&&G.view&&typeof NET!=='undefined')NET.relay({op:'stops',stops:{y:[...stops.y],o:[...stops.o]}})});
+$('bMenu').onclick=()=>{if(G&&(G.view||G.opts&&G.opts.mp))return modal('Game','The match keeps running while you are in the lobby.',[['Back to Lobby',()=>show('mp'),1],['Close',()=>{}]]);modal('Game','The game is kept and can be resumed.',[['Back to Event',()=>show('event'),1],['Main Menu',()=>show('menu')],['Close',()=>{}]])};
 $('bCon').onclick=()=>{if(G&&!G.over)modal('Concede','Concede this game?',[['Concede',()=>{log(`${PN(0)} has conceded from the game.`);end(`${G.p[1].name} has won the game.`,1)}],['Cancel',()=>{}]])};
 $('bChat').onclick=()=>$('app').classList.toggle('nochat');
 $('bClose').onclick=()=>$('app').classList.add('nochat');
-$('cform').addEventListener('submit',e=>{e.preventDefault();const v=$('cin').value.trim();if(!v||!G)return;log(`${PN(0)}: ${esc(v)}`);$('cin').value=''});
+$('cform').addEventListener('submit',e=>{e.preventDefault();const v=$('cin').value.trim();if(!v||!G)return;if(G.view){_chatSend(v);$('cin').value='';return}log(`${PN(0)}: ${esc(v)}`);$('cin').value=''});
+function _chatSend(v){NET.relay({op:'chat',t:v});log(`<span class="n">${esc(G.p[0].name)}</span>: ${esc(v)}`)}
 document.addEventListener('keydown',e=>{
   if($('modal').classList.contains('on')||e.target.tagName==='INPUT')return;
   if(document.body.dataset.s!=='duel')return;
@@ -495,8 +501,8 @@ document.addEventListener('keydown',e=>{
 });
 setInterval(()=>{
   if(!G||G.over||G.paused||document.body.dataset.s!=='duel')return;
-  const h=G.ask?G.ask.pi:G.dec!=null?G.dec:G.prio;if(h==null)return;
-  const p=G.p[h];p.clock--;
+  const h=G.view?G._clk:G.ask?G.ask.pi:G.dec!=null?G.dec:G.prio;if(h==null)return;
+  const p=G.p[h];p.clock--;if(G.view){p.clock=Math.max(0,p.clock);const k=$(h?'pOpp':'pYou').querySelector('.clk');if(k)k.textContent=fmt(p.clock);return}
   if(p.clock<=0){log(`${PN(h)} has run out of time.`);end(`${G.p[h?0:1].name} has won the game.`,h?0:1)}else{const k=$(h?'pOpp':'pYou').querySelector('.clk');if(k){k.textContent=fmt(p.clock);k.classList.toggle('low',p.clock<120)}}
 },1000);
 renderBar();
@@ -509,7 +515,7 @@ function loadSS(){try{SS=JSON.parse(localStorage.getItem(SKEY)||'[]');SS.forEach
 function useSession(x){cur=x;D=x.D;E=x.E}
 function show(s){
   const was=document.body.dataset.s;
-  if(was==='duel'&&s!=='duel'&&G&&!G.paused){G.logHtml=$('log').innerHTML;G.paused=true;clearTimeout(botT)}
+  if(was==='duel'&&s!=='duel'&&G&&!G.paused&&!G.view&&!(G.opts&&G.opts.mp)){G.logHtml=$('log').innerHTML;G.paused=true;clearTimeout(botT)}
   if(was==='draft'&&s!=='draft'&&D&&D.timer){clearInterval(D.timer);D.timer=null}
   document.body.dataset.s=s;$('zoom').classList.remove('on');save();
   if(s==='duel')requestAnimationFrame(fitHand);if(s==='event')renderEvent();if(s==='room')renderRoom();if(s==='menu')renderMenu();if(s==='deck')renderDeck();if(s==='lib')renderLib();

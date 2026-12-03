@@ -211,7 +211,7 @@ wss.on('connection', ws => {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (m.t === 'hello') {
       token = (typeof m.token === 'string' && m.token.length >= 16) ? m.token : tok();
-      const old = conns.get(token); if (old && old !== ws) try { old.close(); } catch { }
+      const old = conns.get(token); if (old && old !== ws) try { old.close(4000, 'replaced'); } catch { }
       conns.set(token, ws);
       ws.send(JSON.stringify({ t: 'welcome', token }));
       const code = where.get(token), room = code && rooms.get(code);

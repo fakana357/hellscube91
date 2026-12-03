@@ -9,7 +9,7 @@ const NET={ws:null,token:localStorage.getItem('hc-token')||'',room:null,err:'',i
     this.ws=ws;
     ws.onopen=()=>{this.up=true;this.err='';ws.send(JSON.stringify({t:'hello',token:this.token,name:this.name()}));for(const m of this.pending.splice(0))ws.send(JSON.stringify(m));renderMp()};
     ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}onNet(m)};
-    ws.onclose=()=>{this.up=false;this.ws=null;if(document.body.dataset.s==='mp')renderMp();if(this.room)setTimeout(()=>this.connect(),1500)};
+    ws.onclose=e=>{this.up=false;this.ws=null;if(e&&e.code===4000){this.err='This game is open in another tab.';this.room=null;if(document.body.dataset.s==='mp')renderMp();return}if(document.body.dataset.s==='mp')renderMp();if(this.room)setTimeout(()=>this.connect(),1500)};
     ws.onerror=()=>{this.err='Could not reach the server.';};
   },
   send(m){if(this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify(m));else{this.pending.push(m);this.connect()}},
@@ -23,7 +23,7 @@ function onNet(m){
   switch(m.t){
     case 'welcome':NET.token=m.token;localStorage.setItem('hc-token',m.token);break;
     case 'state':{const was=NET.room&&NET.room.stage;NET.room=m;localStorage.setItem('hc-inroom','1');if(!was&&document.body.dataset.s==='menu'){if(m.stage==='draft'){D={mp:true}}show(m.stage==='draft'?'mp':'mp')}
-      if(m.stage==='draft'&&document.body.dataset.s!=='draft'&&D&&D.mp)show('draft');
+      if(m.stage==='draft'&&document.body.dataset.s!=='draft'&&D&&D.mp&&D.seats)show('draft');
       if(document.body.dataset.s==='draft'&&D&&D.mp)mpDraftSeats();
       if(document.body.dataset.s==='mp')renderMp();break}
     case 'err':NET.err=m.msg;NET.info='';if(document.body.dataset.s==='mp')renderMp();else modal('Multiplayer',m.msg,[['OK',()=>{}]]);break;
@@ -132,6 +132,7 @@ function mpGot(m){
   s.pool.push(nm);const da=SCRIPTS[nm]&&SCRIPTS[nm].draftAdd;if(da)s.pool.push(...da);
 }
 function mpDraftDone(m){
+  if(m.resume&&cur&&cur.mp){if(m.deck&&!cur.build.main.length){const bs={W:0,U:0,B:0,R:0,G:0,P:0};const main=[];for(const x of m.deck){const b=BASICS.find(y=>y[0]===x);if(b)bs[b[1]]++;else main.push(x)}cur.build={main,side:m.sb||[],basics:bs}}if(document.body.dataset.s==='mp')renderMp();return}
   const pool=D&&D.mp&&D.seats?D.seats[0].pool.slice():m.pool.map(n=>SCRIPTS[n]?.draftReplace||n);
   clearInterval(D&&D.timer);D=null;
   const R=NET.room;
@@ -152,15 +153,16 @@ renderDraft=function(){_renderDraft();if(!D||!D.mp)return;
 };
 $('dPack').addEventListener('click',e=>{if(D&&D.mp&&D.waiting){e.stopImmediatePropagation()}},true);
 const _kStart=$('kStart').onclick;
-$('kStart').onclick=()=>{if(!cur||!cur.mp)return _kStart();const b=cur.build;NET.send({t:'deck',deck:deckList(b),sb:b.side.slice(),zeta:MP.zeta||null});show('mp')};
+$('kStart').onclick=()=>{if(!cur||!cur.mp)return _kStart();const b=cur.build;
+  if(cur.sbMode){const mode=cur.sbMode;cur.sbMode=null;if(mode==='host'){show('duel');return mpNextGame()}NET.relay({op:'deck',deck:deckList(b),sb:b.side.slice(),zeta:MP.zeta||null,name:NET.room.seats[NET.room.you].name,stops:{y:[...stops.y],o:[...stops.o]}});return show('duel')}NET.send({t:'deck',deck:deckList(b),sb:b.side.slice(),zeta:MP.zeta||null});show('mp')};
 const _show=show;
-show=function(s){_show(s);if(s==='mp')renderMp();if(s==='deck'&&cur&&cur.mp)$('kStart').textContent='Submit Deck';else if(s==='deck')$('kStart').textContent='Start Event'};
+show=function(s){_show(s);if(s==='mp')renderMp();if(s==='deck'&&cur&&cur.mp)$('kStart').textContent=cur.sbMode?'Done':'Submit Deck';else if(s==='deck')$('kStart').textContent='Start Event'};
 
 /* ---------- matches ---------- */
 function mpMatch(m){
   if(NET.match&&NET.match.id===m.id){if(m.host&&G&&G.opts&&G.opts.mp&&!G.over)snapNow();else if(!m.host)NET.relay({op:'needSnap'});return}
   const saved=(()=>{try{const x=JSON.parse(localStorage.getItem('hc-match')||'null');return x&&x.id===m.id?x:null}catch(e){return null}})();
-  NET.match={id:m.id,host:m.host,bot:!!m.bot,oppSeat:m.oppSeat,oppName:m.oppName,wins:saved?saved.wins:[0,0],game:saved?saved.game-1:0,over:false,oppPool:m.oppPool};
+  NET.match={id:m.id,host:m.host,bot:!!m.bot,oppSeat:m.oppSeat,oppName:m.oppName,wins:saved?saved.wins:[0,0],game:saved?saved.game-1:0,resumed:!!saved,over:false,oppPool:m.oppPool};NET.info='';
   const R=NET.room,me=R.seats[R.you];
   if(m.bot){const b=autoBuild(m.oppPool);NET.match.opp={deck:deckList(b),sb:m.oppPool.filter(n=>!b.main.includes(n)),name:m.oppName};return mpNextGame()}
   if(m.host){NET.match.waitDeck=true;modal('Match',`Starting your match against ${m.oppName}…`,[['OK',()=>{}]]);if(m.resume)NET.relay({op:'needDeck'})}
@@ -169,9 +171,12 @@ function mpMatch(m){
 function mpNextGame(){
   const M=NET.match,R=NET.room,me=R.seats[R.you],b=cur.build;M.game++;try{localStorage.setItem('hc-match',JSON.stringify({id:M.id,wins:M.wins,game:M.game}))}catch(e){}
   $('modal').classList.remove('on');
+  if(!M.bot)NET.relay({op:'newGame'});
+  const restarted=!!M.resumed;M.resumed=false;
   newGame({me:me.name,opp:M.oppName,deck:deckList(b),sb:b.side.slice(),oppDeck:M.opp.deck,oppSb:M.opp.sb,zeta:MP.zeta||null,oppZeta:M.opp.zeta||null,remote:!M.bot,mp:true,game:M.game,
-    lostPrev:M.game>1?[M.wins[1]>M.wins[0],M.wins[0]>M.wins[1]]:null,label:`${R.name} · Vs. ${M.oppName}`});
+    gid:Math.random().toString(36).slice(2),lostPrev:M.game>1?[M.wins[1]>M.wins[0],M.wins[0]>M.wins[1]]:null,label:`${R.name} · Vs. ${M.oppName}`});
   if(!M.bot&&M.opp.stops)G.p[1].stops=M.opp.stops;
+  if(restarted){log('<i>You reconnected; this game restarted. The match score is kept.</i>');NET.relay({op:'restarted'})}
   snapNow();
 }
 function mpMatchEnd(m){
@@ -194,7 +199,7 @@ end=function(msg,w){
   const R=NET.room;
   if(done){const win=M.wins[0]>M.wins[1]?R.you:M.oppSeat;NET.send({t:'result',id:M.id,winner:win,score:[M.wins[0],M.wins[1]]});M.over=true;
     modal('Match Over',`${msg}\n${M.wins[0]>M.wins[1]?'You win the match':'You lose the match'} ${sc}.`,[['Back to Lobby',()=>show('mp'),1]])}
-  else modal('Game Over',`${msg}\nMatch score ${sc}.`,[['Next Game',()=>mpNextGame(),1]]);
+  else modal('Game Over',`${msg}\nMatch score ${sc}.`,[['Next Game',()=>mpNextGame(),1],['Sideboard',()=>{cur.sbMode='host';show('deck')}]]);
   return true;
 };
 const _con=$('bCon').onclick;
@@ -219,7 +224,8 @@ function sendSnap(){
   if(!G||!G.opts||!G.opts.remote||G.view||!NET.match)return;snapLast=Date.now();
   const me=1,cards={};
   const fd=c=>c.ctrl!==me&&c.owner!==me&&((c.zone==='bf'&&(c.faceDown||/^Face-down/.test(c.became||'')))||(c.zone==='ex'&&c.faceDownEx));
-  const vis=c=>c.zone!=='lib'&&!(c.zone==='hand'&&c.owner!==me&&!c.questRevealed&&!c.revealed)&&!(c.zone==='ex'&&c.faceDownEx&&c.owner!==me);
+  const askIds=new Set(G.ask&&G.ask.pi===me?[...(G.ask.cards||[]),...((G.ask.legal||[]).filter(o=>o.t==='card').map(o=>o.id))]:[]);
+  const vis=c=>askIds.has(c.id)||(c.zone!=='lib'&&!(c.zone==='sb'&&c.owner!==me)&&!(c.zone==='hand'&&c.owner!==me&&!c.questRevealed&&!c.revealed)&&!(c.zone==='ex'&&c.faceDownEx&&c.owner!==me));
   for(const c of Object.values(G.cards)){
     if(!vis(c)){cards[c.id]={id:c.id,zone:c.zone,owner:c.owner,ctrl:c.ctrl,name:'',hidden:1};continue}
     if(fd(c)){let ch;try{ch=chars(c)}catch(e){ch={types:['Creature'],sub:[],kw:[],cols:[],p:2,tg:2}}cards[c.id]={id:c.id,zone:c.zone,owner:c.owner,ctrl:c.ctrl,name:'',became:'Face-down 2/2',faceDown:1,tapped:c.tapped,att:c.att,blk:c.blk,dmg:c.dmg,cnt:c.cnt,sick:c.sick,mods:[],_ch:{...ch,name:'Face-down 2/2',kw:[...(ch.kw||[])]}};continue}
@@ -236,7 +242,7 @@ function sendSnap(){
   let cbk=null;if(ask&&ask.kind==='block'){cbk={};for(const b of ask.cands){cbk[b]=G.attackers.filter(a=>{try{return canBlock(C(b),C(a))}catch(e){return false}})}}
   const base={turn:G.turn,active:G.active,step:G.step,prio:G.prio,dec:null,mode:null,over:G.over,winner:G.winner,first:G.first,stack:G.stack,attackers:G.attackers,monarch:G.monarch,
     ask:ask&&{...ask,cb:undefined,ai:undefined},paying:G.paying&&G.paying.i===me?{i:G.paying.i,cost:G.paying.cost,x:G.paying.x}:null,autoP:G.prio===me&&G.autoP,
-    _ha:G.prio===me&&!G.ask&&!G.paying?(()=>{try{return hasActions(me)}catch(e){return false}})():false,_cbk:cbk,_wait:G.mode||G.dec===0?'opp':null,opts:{label:G.opts.label,game:G.opts.game,mp:true},extra:G.extra,turnFlags:G.turnFlags};
+    _ha:G.prio===me&&!G.ask&&!G.paying?(()=>{try{return hasActions(me)}catch(e){return false}})():false,_cbk:cbk,_wait:G.mode||G.dec===0?'opp':null,opts:{label:G.opts.label,game:G.opts.game,mp:true,gid:G.opts.gid},extra:G.extra,turnFlags:G.turnFlags,_clk:G.ask?G.ask.pi:G.dec!=null?G.dec:G.prio,gid:G.opts.gid};
   const s=swapDeep(base);s.p=[P[1],P[0]].map(swapDeep);s.cards={};for(const id in cards)s.cards[id]=swapDeep(cards[id]);
   if(s._cbk)s._cbk=base._cbk;
   if(s.paying)s.paying.i=0;
@@ -252,14 +258,18 @@ render=function(){_renderNet();if(G&&G.opts&&G.opts.remote&&!G.view)queueSnap()}
 function onRelay(d){
   if(!d)return;const M=NET.match;
   switch(d.op){
-    case 'deck':if(M&&M.host){M.opp={deck:d.deck,sb:d.sb,zeta:d.zeta,name:d.name,stops:d.stops};M.waitDeck=false;if(G&&G.opts&&G.opts.mp&&!G.over&&M.game)snapNow();else mpNextGame()}break;
+    case 'deck':if(M&&M.host){M.opp={deck:d.deck,sb:d.sb,zeta:d.zeta,name:d.name,stops:d.stops};M.waitDeck=false;if(G&&G.opts&&G.opts.mp&&M.game){if(!G.over)snapNow()}else mpNextGame()}break;
     case 'needSnap':if(M&&M.host)snapNow();break;
+    case 'stops':if(M&&M.host&&M.opp){M.opp.stops=d.stops;if(G&&G.p&&G.p[1]&&G.opts&&G.opts.remote)G.p[1].stops=d.stops}break;
+    case 'chat':if(G&&!G.view&&M)_logNet(`<span class="n">${esc(M.oppName)}</span>: ${esc(String(d.t).slice(0,300))}`);break;
+    case 'newGame':if(G&&G.view||!G||!G.opts||!G.opts.mp){$('log').innerHTML=''}break;
+    case 'restarted':_logNet('<i>The host reconnected; this game restarted. The match score is kept.</i>');break;
     case 'needDeck':if(M&&!M.host){const b=cur.build;NET.relay({op:'deck',deck:deckList(b),sb:b.side.slice(),zeta:MP.zeta||null,name:NET.room.seats[NET.room.you].name,stops:{y:[...stops.y],o:[...stops.o]}})}break;
     case 'peerBack':if(M&&M.host)snapNow();break;
     case 'peerGone':if(document.body.dataset.s==='duel')log(`<span class="n">${esc(M?M.oppName:'Your opponent')}</span> lost connection. Waiting for them to come back…`);break;
     case 'snap':guestSnap(d.s);break;
     case 'log':if(G&&G.view)_logNet(d.h);break;
-    case 'gameOver':if(G&&G.view){const won=d.w===0;modal(d.done?'Match Over':'Game Over',`${won?'You won the game.':d.w==null?'The game is a draw.':'You lost the game.'}\n${d.done?(d.score[0]>d.score[1]?'You win the match':'You lose the match')+' ':'Match score '}${d.score[0]}–${d.score[1]}.`,[[d.done?'Back to Lobby':'OK',()=>{if(d.done)show('mp')},1]])}break;
+    case 'gameOver':if(G&&G.view){const won=d.w===0;modal(d.done?'Match Over':'Game Over',`${won?'You won the game.':d.w==null?'The game is a draw.':'You lost the game.'}\n${d.done?(d.score[0]>d.score[1]?'You win the match':'You lose the match')+' ':'Match score '}${d.score[0]}–${d.score[1]}.`,d.done?[['Back to Lobby',()=>show('mp'),1]]:[['OK',()=>{},1],['Sideboard',()=>{cur.sbMode='guest';show('deck')}],['Leave Match',()=>{NET.send({t:'abort'});show('mp')}]])}break;
     case 'act':if(M&&M.host)hostAct(d.a);break;
     case 'ab':if(G&&G.view&&G.ask&&G.ask.kind==='block'){G.ask.pairs=d.pairs||{};G.ask.note=Object.keys(G.ask.pairs).length?'':'No good blocks found.';render()}break;
   }
@@ -270,8 +280,9 @@ function guestSnap(s){
   const keep=G&&G.view?G:null;
   for(const id in s.cards){const c=s.cards[id];if(c._ch)c._ch.kw=new Set(c._ch.kw||[])}
   if(keep&&keep.ask&&s.ask&&keep.ask.kind===s.ask.kind&&(s.ask.kind==='attack'||s.ask.kind==='block')&&keep.ask.local){s.ask.sel=keep.ask.sel;s.ask.pairs=keep.ask.pairs;s.ask.pick=keep.ask.pick;s.ask.hist=keep.ask.hist;s.ask.local=true;s.ask.note=keep.ask.note}
+  if(keep&&keep.ask&&s.ask&&keep.ask.kind===s.ask.kind&&keep.ask.prompt===s.ask.prompt&&JSON.stringify(keep.ask.cards||keep.ask.legal||[])===JSON.stringify(s.ask.cards||s.ask.legal||[])&&keep.ask.sel&&!(s.ask.kind==='attack'||s.ask.kind==='block'))s.ask.sel=keep.ask.sel;
   G={...s,view:true,cards:s.cards,trig:[],delayed:[],ask:s.ask?{...s.ask,cb:()=>{}}:null};
-  if(!keep||keep.opts.game!==s.opts.game){$('log').innerHTML='';$('tinfo').textContent=`${NET.room?NET.room.name:''} · Vs. ${NET.match?NET.match.oppName:''}`;$('minfo').textContent=`Game ${s.opts.game}`}
+  if(!keep||keep.gid!==s.gid){$('log').innerHTML='';$('tinfo').textContent=`${NET.room?NET.room.name:''} · Vs. ${NET.match?NET.match.oppName:''}`;$('minfo').textContent=`Game ${s.opts.game}`}
   if(document.body.dataset.s!=='duel'){$('modal').classList.remove('on');show('duel')}
   render();
 }
