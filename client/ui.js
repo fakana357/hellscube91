@@ -208,7 +208,7 @@ function render(){
   $('prompt').className=(G.dec===0||G.prio===0||a)&&!G.over?'act':'';
   renderPick();
   if(G.over)return setPrompt('The game is over.',[]);
-  if(G.mode==='playdraw')return setPrompt('You won the die roll. Would you like to play or draw?',[['Play',()=>choose(1),1],['Draw',()=>choose(0)]]);
+  if(G.mode==='playdraw')return setPrompt(G.opts.lostPrev&&G.opts.lostPrev[0]?'You lost the previous game. Would you like to play or draw?':'You won the die roll. Would you like to play or draw?',[['Play',()=>choose(1),1],['Draw',()=>choose(0)]]);
   if(G.mode==='mull'){const b=[['Keep',keep,1],['Mulligan',mulligan,0,G.mull>=7&&!freeMull(0)]];if(hasConsp(0,'Hand Down Under'))b.push(['Melbourne mulligan',()=>mulligan(true),0,G.mull>=7&&!freeMull(0)]);const six=consp(0,SIXMTN);if(six&&!six.exhausted&&G.p[0].hand.length&&G.p[0].hand.every(id=>is(C(id),'Land')))b.push(['Reveal your lands',sixMountains,0]);return setPrompt(`Keep this hand of ${wd(G.p[0].hand.length)}?`,b)}
   if(G.mode==='bottom')return setPrompt(`Choose ${wd(G.mull)} card${G.mull>1?'s':''} to put on the ${G.melb?'top or bottom':'bottom'} of your library. (${sel.size}/${G.mull})`,G.melb?[['Bottom',()=>bottomDone(false),1,sel.size!==G.mull],['Top',()=>bottomDone(true),0,sel.size!==G.mull]]:[['OK',()=>bottomDone(false),1,sel.size!==G.mull]]);
   if(a){
@@ -324,7 +324,7 @@ function questIn(i){const q=G.p[i].lib.map(C).find(c=>/\bQuest\b/i.test(defOf(c.
 const mullBack=i=>{const p=G.p[i];for(const id of [...p.hand])if(!C(id).questRevealed)move(C(id),'lib');shuffle(p.lib);return 7-p.hand.length};
 function deal(){
   G.p.forEach((p,i)=>{questIn(i);draw(i,7-p.hand.length)});
-  if(G.p[1].remote){G.p[1].mullN=0;log(`${PN(1)} is deciding on a mulligan.`);G.dec=0;G.mode='mull';render();return}
+  if(G.p[1].remote){G.p[1].mullN=0;log('Both players are deciding on mulligans.');G.dec=0;G.mode='mull';render();return}
   if(!botMulligan(1)&&freeMull(1)){const p=G.p[1];p.freeMullUsed=true;draw(1,mullBack(1));log(`${PN(1)} takes a free mulligan.`)}
   if(!botMulligan(1)){const p=G.p[1];draw(1,mullBack(1));const w=G.p[1].hand.map(C).filter(c=>!c.questRevealed).sort((x,y)=>mv(face(y).m)-mv(face(x).m))[0];move(w,'lib',null,false);log(`${PN(1)} mulligans to six cards.`)}
   else log(`${PN(1)} begins the game with seven cards in hand.`);
@@ -484,7 +484,7 @@ function moveZoom(e){const z=$('zoom'),w=z.offsetWidth,h=z.offsetHeight,g=22;
 $('app').addEventListener('click',e=>{const b=e.target.closest('.zt');if(b&&G)toggleZone(+b.dataset.p,b.dataset.z)});
 $('pbtns').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)pbH[+b.dataset.k]()});
 $('steps').addEventListener('click',e=>{const d=e.target.closest('.mk');if(!d)return;const set=stops[d.dataset.st];set.has(d.dataset.id)?set.delete(d.dataset.id):set.add(d.dataset.id);renderBar();if(G&&G.view&&typeof NET!=='undefined')NET.relay({op:'stops',stops:{y:[...stops.y],o:[...stops.o]}})});
-$('bMenu').onclick=()=>{if(G&&(G.view||G.opts&&G.opts.mp))return modal('Game','The match keeps running while you are in the lobby.',[['Back to Lobby',()=>show('mp'),1],['Close',()=>{}]]);modal('Game','The game is kept and can be resumed.',[['Back to Event',()=>show('event'),1],['Main Menu',()=>show('menu')],['Close',()=>{}]])};
+$('bMenu').onclick=()=>{if(G&&(G.view||G.opts&&G.opts.mp))return modal('Game','The match keeps running while you are in the lobby.',[['Back to Lobby',()=>{if(typeof NET!=='undefined'&&NET.match)NET.match.away=true;show('mp')},1],['Close',()=>{}]]);modal('Game','The game is kept and can be resumed.',[['Back to Event',()=>show('event'),1],['Main Menu',()=>show('menu')],['Close',()=>{}]])};
 $('bCon').onclick=()=>{if(G&&!G.over)modal('Concede','Concede this game?',[['Concede',()=>{log(`${PN(0)} has conceded from the game.`);end(`${G.p[1].name} has won the game.`,1)}],['Cancel',()=>{}]])};
 $('bChat').onclick=()=>$('app').classList.toggle('nochat');
 $('bClose').onclick=()=>$('app').classList.add('nochat');
@@ -500,7 +500,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Escape'&&G&&G.paying)cancelPay();
 });
 setInterval(()=>{
-  if(!G||G.over||G.paused||document.body.dataset.s!=='duel')return;
+  if(!G||G.over||G.paused||(document.body.dataset.s!=='duel'&&!G.view&&!(G.opts&&G.opts.mp)))return;
   const h=G.view?G._clk:G.ask?G.ask.pi:G.dec!=null?G.dec:G.prio;if(h==null)return;
   const p=G.p[h];p.clock--;if(G.view){p.clock=Math.max(0,p.clock);const k=$(h?'pOpp':'pYou').querySelector('.clk');if(k)k.textContent=fmt(p.clock);return}
   if(p.clock<=0){log(`${PN(h)} has run out of time.`);end(`${G.p[h?0:1].name} has won the game.`,h?0:1)}else{const k=$(h?'pOpp':'pYou').querySelector('.clk');if(k){k.textContent=fmt(p.clock);k.classList.toggle('low',p.clock<120)}}
@@ -690,7 +690,7 @@ function resolveBots(){for(const m of E.pairs)if(!m.done&&m.a!==0){const w=Math.
 function playGame(){
   if(cur.G&&!cur.G.over)return resumeGame();
   const m=mine();m.g++;const me=E.players[0],op=E.players[m.b];
-  newGame({me:me.name,opp:op.name,deck:me.deck,sb:me.sb,oppDeck:op.deck,oppSb:op.sb,zeta:me.zetaCopy,game:m.g,lostPrev:m.g===2?[(m.wb||0)>(m.wa||0),(m.wa||0)>(m.wb||0)]:null,sid:cur.id,label:`${E.name} · Round ${E.round} · Vs. ${op.name}`});
+  newGame({me:me.name,opp:op.name,deck:me.deck,sb:me.sb,oppDeck:op.deck,oppSb:op.sb,zeta:me.zetaCopy,game:m.g,lostPrev:m.g>1&&m.lastLoser!=null?[m.lastLoser===0,m.lastLoser===1]:null,sid:cur.id,label:`${E.name} · Round ${E.round} · Vs. ${op.name}`});
   cur.G=G;save();
 }
 function resumeGame(){
@@ -703,7 +703,7 @@ function resumeGame(){
 function gameEnded(w){
   const x=SS.find(y=>y.id===G.opts.sid);if(!x){show('menu');return}
   useSession(x);const m=mine();
-  if(w===0)m.wa++;else if(w===1)m.wb++;
+  if(w===0)m.wa++;else if(w===1)m.wb++;m.lastLoser=w===0?1:w===1?0:null;
   x.G=null;
   if(m.wa===2||m.wb===2){finish(m);resolveBots()}
   show('event');

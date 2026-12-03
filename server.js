@@ -1,6 +1,6 @@
 // Hells Cube Online — multiplayer server (draft rooms, lobby, duel relay)
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
-const CACHE = new Map();
+const CACHE = new Map(), DISC = new Map();
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 10000;
@@ -212,7 +212,7 @@ wss.on('connection', ws => {
     if (m.t === 'hello') {
       token = (typeof m.token === 'string' && m.token.length >= 16) ? m.token : tok();
       const old = conns.get(token); if (old && old !== ws) try { old.close(4000, 'replaced'); } catch { }
-      conns.set(token, ws);
+      conns.set(token, ws); clearTimeout(DISC.get(token)); DISC.delete(token);
       ws.send(JSON.stringify({ t: 'welcome', token }));
       const code = where.get(token), room = code && rooms.get(code);
       if (room) {
@@ -236,11 +236,11 @@ wss.on('connection', ws => {
     else if (room.draft && i >= 0 && room.draft.choice[i] == null) { setTimeout(() => { if (!conns.has(token) && room.draft && room.draft.choice[i] == null) { room.draft.choice[i] = botPickIdx(room.draft.cur[i], room.seats[i].pool); maybeAdvance(room); } }, 20000); }
     if (room.seats[i] && room.seats[i].status === 'searching') room.seats[i].status = 'ready';
     const p = partner(room, token); if (p) send(p, { t: 'relay', d: { op: 'peerGone' } });
-    if (i >= 0 && room.seats[i] && room.seats[i].status === 'match') setTimeout(() => {
-      if (conns.has(token)) return;
+    if (i >= 0 && room.seats[i] && room.seats[i].status === 'match') { clearTimeout(DISC.get(token)); DISC.set(token, setTimeout(() => {
+      DISC.delete(token); if (conns.has(token)) return;
       const mm = room.matches && Object.entries(room.matches).find(([, x]) => x.a === i || x.b === i);
       if (mm) { const [id, x] = mm; endMatch(room, id, x.a === i ? x.b : x.a, null); }
-    }, 120000);
+    }, 120000)); }
     broadcast(room);
   });
 });
