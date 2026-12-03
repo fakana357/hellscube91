@@ -2781,7 +2781,7 @@ S('Enshittification',{flash:true,costMod(s,i,c,k){if(c.zone==='bf'||(G.p[i].spel
 
 /* 485 · Citadel */
 S('Citadel',{onEnter(c){c.tapped=true;c.enteredTurn=G.turn},abilities:[{label:'Exhaust — Pay 1 life: Mill a card',cost:{life:1,extra:exhaust},can:c=>!c.exhausted,ai:false,resolve(x,done){const l=G.p[x.ctrl].lib;if(l.length)move(C(l[l.length-1]),'gy');done()}}],
-  triggers:[{on:'etb',self:true,text:'look at the top card',resolve(x,done){const l=G.p[x.ctrl].lib;if(l.length&&!G.p[x.ctrl].bot)log(`Top of your library: ${cname(C(l[l.length-1]))}.`);done()}}]});
+  triggers:[{on:'etb',self:true,text:'look at the top card',resolve(x,done){const l=G.p[x.ctrl].lib;if(l.length&&!G.p[x.ctrl].bot)logP(x.ctrl,`Top of your library: ${cname(C(l[l.length-1]))}.`);done()}}]});
 
 
 /* ===== 486–510 ===== */

@@ -1,5 +1,6 @@
 // Hells Cube Online — multiplayer server (draft rooms, lobby, duel relay)
-const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
+const CACHE = new Map();
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 10000;
@@ -55,7 +56,7 @@ function botPickIdx(pack, pool) {
 }
 function colorsOf(n) { const d = CUBE.cards[n]; const m = d ? ((d.faces && d.faces[0] && d.faces[0].m) || d.m || '') : ''; return [...new Set((m.match(/[WUBRGP]/g) || []))]; }
 function beginPick(room) {
-  const D = room.draft; D.choice = room.seats.map(() => null);
+  const D = room.draft; D.choice = room.seats.map(() => null); D.sel = {};
   clearTimeout(D.timer);
   const secs = room.timer ? Math.max(10, room.timer - 5 * D.pick) : 0;
   D.deadline = secs ? Date.now() + secs * 1000 : 0;
@@ -65,7 +66,7 @@ function beginPick(room) {
   });
   for (const [i, s] of room.seats.entries()) if (!s.bot) send(s.token, { t: 'pack', cards: D.cur[i], round: D.round, pick: D.pick, deadline: D.deadline, now: Date.now(), dir: D.round === 1 ? -1 : 1, picked: D.choice[i] != null });
   broadcast(room);
-  if (secs) D.timer = setTimeout(() => { room.seats.forEach((s, i) => { if (D.choice[i] == null) D.choice[i] = 0; }); advance(room); }, secs * 1000 + 300);
+  if (secs) D.timer = setTimeout(() => { room.seats.forEach((s, i) => { if (D.choice[i] == null) D.choice[i] = D.sel && D.sel[i] != null ? D.sel[i] : 0; }); advance(room); }, secs * 1000 + 300);
   maybeAdvance(room);
 }
 function maybeAdvance(room) { const D = room.draft; if (D && D.choice.every(c => c != null)) advance(room); }
@@ -145,11 +146,12 @@ function handle(token, m) {
   if (!room) return;
   const me = seatOf(room, token), isHost = me === room.host;
   switch (m.t) {
-    case 'seats': if (isHost && room.stage === 'lobby') { const n = Math.max(2, Math.min(8, m.n | 0)); const keep = room.seats.filter(Boolean); if (keep.length > n) return; room.seats = keep.concat(Array.from({ length: n - keep.length }, () => null)); room.host = room.seats.findIndex(s => s && s.token === token); broadcast(room); } return;
+    case 'seats': if (isHost && room.stage === 'lobby') { const n = Math.max(2, Math.min(8, m.n | 0)); const keep = room.seats.filter(Boolean); if (keep.length > n) { send(token, { t: 'err', msg: 'Remove players or bots first.' }); return broadcast(room); } room.seats = keep.concat(Array.from({ length: n - keep.length }, () => null)); room.host = room.seats.findIndex(s => s && s.token === token); broadcast(room); } return;
     case 'timer': if (isHost && room.stage === 'lobby') { room.timer = Math.max(0, Math.min(300, m.v | 0)); broadcast(room); } return;
     case 'addBot': if (isHost && room.stage === 'lobby' && room.seats[m.seat] === null) { const used = new Set(room.seats.filter(Boolean).map(s => s.name)); room.seats[m.seat] = newSeat(DEMONS.find(d => !used.has(d)) || 'Bot ' + (m.seat + 1), 1); broadcast(room); } return;
     case 'kick': if (isHost && room.stage === 'lobby' && m.seat !== room.host && room.seats[m.seat]) { const s = room.seats[m.seat]; room.seats[m.seat] = null; if (!s.bot) { where.delete(s.token); send(s.token, { t: 'kicked' }); } broadcast(room); } return;
     case 'start': if (isHost && room.stage === 'lobby' && room.seats.filter(Boolean).length >= 2) startDraft(room); return;
+    case 'sel': { const D = room.draft; if (D && me >= 0) D.sel[me] = Math.max(0, m.k | 0); return; }
     case 'pick': { const D = room.draft; if (!D || me < 0 || D.choice[me] != null) return; D.choice[me] = Math.max(0, m.k | 0); if (m.reveal) { D.reveal = D.reveal || {}; D.reveal[me] = true; } send(token, { t: 'picked' }); broadcast(room); maybeAdvance(room); return; }
     case 'deck': if (me >= 0 && (room.stage === 'deck' || room.stage === 'play')) { const s = room.seats[me]; s.deck = m.deck; s.sb = m.sb || []; s.zeta = m.zeta || null; if (s.status !== 'match') s.status = 'ready'; if (room.stage === 'deck') room.stage = 'play'; broadcast(room); } return;
     case 'challenge': {
@@ -159,7 +161,7 @@ function handle(token, m) {
       room.chal = room.chal || {}; room.chal[me + ':' + m.seat] = Date.now();
       send(o.token, { t: 'challenged', from: me, name: s.name }); send(token, { t: 'info', msg: `Challenge sent to ${o.name}.` }); return;
     }
-    case 'accept': { const k = m.from + ':' + me; if (!room.chal || !room.chal[k]) return; delete room.chal[k]; const o = room.seats[m.from], s = room.seats[me]; if (o && s && o.status === 'ready' && s.status === 'ready' && conns.has(o.token)) startMatch(room, m.from, me); else send(token, { t: 'err', msg: 'That challenge is no longer available.' }); return; }
+    case 'accept': { const k = m.from + ':' + me; if (!room.chal || !room.chal[k] || Date.now() - room.chal[k] > 120000) { if (room.chal) delete room.chal[k]; return send(token, { t: 'err', msg: 'That challenge has expired.' }); } delete room.chal[k]; const o = room.seats[m.from], s = room.seats[me]; if (o && s && o.status === 'ready' && s.status === 'ready' && conns.has(o.token)) startMatch(room, m.from, me); else send(token, { t: 'err', msg: 'That challenge is no longer available.' }); return; }
     case 'decline': { const k = m.from + ':' + me; if (room.chal) delete room.chal[k]; const o = room.seats[m.from]; if (o) send(o.token, { t: 'info', msg: `${room.seats[me].name} declined your challenge.` }); return; }
     case 'random': { const s = room.seats[me]; if (!s || !s.deck) return; if (m.on && s.status === 'ready') s.status = 'searching'; else if (!m.on && s.status === 'searching') s.status = 'ready'; broadcast(room); tryRandom(room); return; }
     case 'relay': { const p = partner(room, token); if (p) send(p, { t: 'relay', d: m.d }); return; }
@@ -192,12 +194,17 @@ const server = http.createServer((req, res) => {
   let p = decodeURIComponent((req.url || '/').split('?')[0]); if (p === '/') p = '/index.html';
   const f = path.join(PUB, path.normalize(p).replace(/^(\.\.[\/\\])+/, ''));
   if (!f.startsWith(PUB)) { res.writeHead(403); return res.end(); }
+  const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+  const cached = CACHE.get(f);
+  const out = (data, z) => { res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache', ...(z ? { 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding' } : {}) }); res.end(data); };
+  if (cached) return out(gz ? cached.gz : cached.raw, gz);
   fs.readFile(f, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' }); res.end(data);
+    const z = zlib.gzipSync(data, { level: 9 }); CACHE.set(f, { raw: data, gz: z });
+    out(gz ? z : data, gz);
   });
 });
-const wss = new WebSocketServer({ server, maxPayload: 8 * 1024 * 1024 });
+const wss = new WebSocketServer({ server, maxPayload: 8 * 1024 * 1024, perMessageDeflate: { threshold: 1024 } });
 wss.on('connection', ws => {
   let token = null;
   ws.on('message', raw => {
@@ -229,6 +236,11 @@ wss.on('connection', ws => {
     else if (room.draft && i >= 0 && room.draft.choice[i] == null) { setTimeout(() => { if (!conns.has(token) && room.draft && room.draft.choice[i] == null) { room.draft.choice[i] = botPickIdx(room.draft.cur[i], room.seats[i].pool); maybeAdvance(room); } }, 20000); }
     if (room.seats[i] && room.seats[i].status === 'searching') room.seats[i].status = 'ready';
     const p = partner(room, token); if (p) send(p, { t: 'relay', d: { op: 'peerGone' } });
+    if (i >= 0 && room.seats[i] && room.seats[i].status === 'match') setTimeout(() => {
+      if (conns.has(token)) return;
+      const mm = room.matches && Object.entries(room.matches).find(([, x]) => x.a === i || x.b === i);
+      if (mm) { const [id, x] = mm; endMatch(room, id, x.a === i ? x.b : x.a, null); }
+    }, 120000);
     broadcast(room);
   });
 });

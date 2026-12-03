@@ -559,6 +559,9 @@ body.oppturn .stp.cur .lb{background:rgba(160,30,20,.35)!important;color:#ffc8bc
 @media(prefers-reduced-motion:reduce){#mbg .mcol{animation:none}}
 #sMenu::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 70% 50%,transparent 20%,rgba(7,4,5,.75) 75%)}
 .mside,.mart{position:relative;z-index:1}
+#mbody{white-space:pre-line}
+#dPack.wait .card:not(.on){opacity:.35;filter:grayscale(.5)}
+#combat{pointer-events:none}#combat .cc{pointer-events:auto}
 </style></head><body>
 <div id="fx"></div>
 <div id="app">
@@ -1029,10 +1032,11 @@ function payPlan0(i,cost,x=0,exclude=new Set()){
   for(const j of freeIdx().filter(j=>!units[j].only).slice(0,genTotal)){const u=units[j];take(u,u.opts[0])}
   return plan;
 }
-function humanPay(i,cost,x,ex,cb){if(G.p[i].bot||G.diag||costEmpty(cost)){const ok=pay(i,cost,x,ex||undefined);if(!ok)log('Not enough mana.');return cb(ok)}
-  if(!canPay(i,cost,x,ex||undefined)){log('Not enough mana.');return cb(false)}
+function logP(i,m){log(m)}
+function humanPay(i,cost,x,ex,cb){if(G.p[i].bot||G.diag||costEmpty(cost)){const ok=pay(i,cost,x,ex||undefined);if(!ok)logP(i,'Not enough mana.');return cb(ok)}
+  if(!canPay(i,cost,x,ex||undefined)){logP(i,'Not enough mana.');return cb(false)}
   G.paying={i,cost,x,ex,cb};render()}
-function payFromPool(auto){const P=G.paying;if(!P)return;let ok;if(auto)ok=pay(P.i,P.cost,P.x,P.ex||undefined);else{const ex=new Set([...(P.ex||[]),...G.p[P.i].bf]);ok=pay(P.i,P.cost,P.x,ex)}if(!ok){log('Not enough mana in your mana pool yet.');return render()}G.paying=null;P.cb(true);render()}
+function payFromPool(auto){const P=G.paying;if(!P)return;let ok;if(auto)ok=pay(P.i,P.cost,P.x,P.ex||undefined);else{const ex=new Set([...(P.ex||[]),...G.p[P.i].bf]);ok=pay(P.i,P.cost,P.x,ex)}if(!ok){logP(P.i,'Not enough mana in your mana pool yet.');return render()}G.paying=null;P.cb(true);render()}
 function cancelPay(){const P=G.paying;if(!P)return;G.paying=null;for(const id of Object.keys(G.manaUndo||{})){const c=C(+id);if(c&&c.ctrl===P.i&&canUndoMana(c))undoMana(c)}P.cb(false);render()}
 function costText(k,x){let t='';if(k.x&&!x)t+='{X}'.repeat(k.x);if(k.g||(k.x&&x))t+=`{${k.g+(x?k.x*x:0)}}`;for(const c of k.c)t+=`{${c}}`;for(const h of k.h)t+=`{${h.join('/')}}`;for(const a of k.anti||[])t+=`{A${a}}`;t+='{?}'.repeat(k.any||0);t+='{½}'.repeat(k.half||0);t+='{HR}'.repeat(k.hr||0);return t||'{0}'}
 function canPay(i,cost,x=0,ex){return !!payPlan(i,cost,x,ex)}
@@ -1258,7 +1262,7 @@ function checkSBA(){if(G.timeStop!=null)return false;if(G.handSeven===G.turn&&!G
   while(again){
     again=false;
     const l=G.p.map((p,k)=>(p.life<=0||p.drewEmpty||p.lost||(p.poison||0)>=10)&&!perms().some(s=>s.ctrl===k&&sc(s).cantLose));
-    if(l[0]||l[1]){end(l[0]&&l[1]?'The game is a draw.':l[0]?`${G.p[1].name} has won the game.`:'You have won the game.',l[0]&&l[1]?-1:l[0]?1:0);return true}
+    if(l[0]||l[1]){end(l[0]&&l[1]?'The game is a draw.':l[0]?`${G.p[1].name} has won the game.`:`${G.p[0].name} has won the game.`,l[0]&&l[1]?-1:l[0]?1:0);return true}
     for(const c of perms()){
       const ch=chars(c);
       if(ch.types.includes('Creature')){
@@ -4581,7 +4585,7 @@ S('Enshittification',{flash:true,costMod(s,i,c,k){if(c.zone==='bf'||(G.p[i].spel
 
 /* 485 · Citadel */
 S('Citadel',{onEnter(c){c.tapped=true;c.enteredTurn=G.turn},abilities:[{label:'Exhaust — Pay 1 life: Mill a card',cost:{life:1,extra:exhaust},can:c=>!c.exhausted,ai:false,resolve(x,done){const l=G.p[x.ctrl].lib;if(l.length)move(C(l[l.length-1]),'gy');done()}}],
-  triggers:[{on:'etb',self:true,text:'look at the top card',resolve(x,done){const l=G.p[x.ctrl].lib;if(l.length&&!G.p[x.ctrl].bot)log(`Top of your library: ${cname(C(l[l.length-1]))}.`);done()}}]});
+  triggers:[{on:'etb',self:true,text:'look at the top card',resolve(x,done){const l=G.p[x.ctrl].lib;if(l.length&&!G.p[x.ctrl].bot)logP(x.ctrl,`Top of your library: ${cname(C(l[l.length-1]))}.`);done()}}]});
 
 
 /* ===== 486–510 ===== */
@@ -6242,7 +6246,7 @@ setInterval(()=>{
   if(!G||G.over||G.paused||document.body.dataset.s!=='duel')return;
   const h=G.ask?G.ask.pi:G.dec!=null?G.dec:G.prio;if(h==null)return;
   const p=G.p[h];p.clock--;
-  if(p.clock<=0){log(`${PN(h)} has run out of time.`);end(h?'You have won the game.':`${G.p[1].name} has won the game.`,h?0:1)}else{const k=$(h?'pOpp':'pYou').querySelector('.clk');if(k){k.textContent=fmt(p.clock);k.classList.toggle('low',p.clock<120)}}
+  if(p.clock<=0){log(`${PN(h)} has run out of time.`);end(`${G.p[h?0:1].name} has won the game.`,h?0:1)}else{const k=$(h?'pOpp':'pYou').querySelector('.clk');if(k){k.textContent=fmt(p.clock);k.classList.toggle('low',p.clock<120)}}
 },1000);
 renderBar();
 
@@ -6746,7 +6750,8 @@ document.addEventListener('pointerdown',e=>{
 });
 function cdTarget(x,y){
   const a=G.ask;const els=document.elementsFromPoint(x,y);
-  if(a.kind==='attack'){if(els.some(e=>e.id==='combat'||e.id==='bfOpp'||e.closest&&e.closest('#combat')))return {k:'in'};if(els.some(e=>e.id==='bfYou'||e.closest&&e.closest('#bfYou')))return {k:'out'};return null}
+  const inR=(el,x,y)=>{const r=el.getBoundingClientRect();return r.height>0&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom};
+  if(a.kind==='attack'){if(inR($('combat'),x,y)||inR($('bfOpp'),x,y))return {k:'in'};if(els.some(e=>e.id==='bfYou'||e.closest&&e.closest('#bfYou')))return {k:'out'};return null}
   const cc=els.map(e=>e.closest&&e.closest('.cc[data-at]')).find(Boolean);if(cc)return {k:'blk',at:+cc.dataset.at,el:cc};
   if(els.some(e=>e.id==='bfYou'||e.closest&&e.closest('#bfYou')))return {k:'out'};return null;
 }
@@ -6803,13 +6808,13 @@ const MP={me:null};
 function onNet(m){
   switch(m.t){
     case 'welcome':NET.token=m.token;localStorage.setItem('hc-token',m.token);break;
-    case 'state':{const was=NET.room&&NET.room.stage;NET.room=m;
+    case 'state':{const was=NET.room&&NET.room.stage;NET.room=m;localStorage.setItem('hc-inroom','1');if(!was&&document.body.dataset.s==='menu'){if(m.stage==='draft'){D={mp:true}}show(m.stage==='draft'?'mp':'mp')}
       if(m.stage==='draft'&&document.body.dataset.s!=='draft'&&D&&D.mp)show('draft');
       if(document.body.dataset.s==='draft'&&D&&D.mp)mpDraftSeats();
       if(document.body.dataset.s==='mp')renderMp();break}
-    case 'err':NET.err=m.msg;NET.info='';if(document.body.dataset.s==='mp')renderMp();else modal('Multiplayer',esc(m.msg),[['OK',()=>{}]]);break;
+    case 'err':NET.err=m.msg;NET.info='';if(document.body.dataset.s==='mp')renderMp();else modal('Multiplayer',m.msg,[['OK',()=>{}]]);break;
     case 'info':NET.info=m.msg;NET.err='';if(document.body.dataset.s==='mp')renderMp();break;
-    case 'kicked':case 'left':NET.room=null;NET.match=null;D=null;show('mp');break;
+    case 'kicked':case 'left':NET.room=null;NET.match=null;D=null;localStorage.removeItem('hc-inroom');if(m.t==='kicked')NET.info='The host removed you from the room.';show('mp');break;
     case 'pool':NET.pool=m.pool.slice();break;
     case 'pack':mpPack(m);break;
     case 'picked':if(D&&D.mp){D.waiting=true;renderDraft()}break;
@@ -6885,7 +6890,7 @@ $('mMp').onclick=()=>{NET.err='';show('mp');NET.connect()};
 $('mpLeave').onclick=()=>modal('Leave Room','Leave this room? Bots will take over your seat.',[['Leave',()=>{NET.send({t:'leave'});NET.room=null;D=null;if(cur&&cur.mp)cur=null;renderMp()}],['Stay',()=>{}]]);
 function mpChallengePrompt(){
   const c=NET.chal[0];if(!c||document.getElementById('modal').classList.contains('on'))return;
-  modal('Challenge',`${esc(c.name)} challenges you to a best-of-three match.`,[['Accept',()=>{NET.chal.shift();NET.send({t:'accept',from:c.from});setTimeout(mpChallengePrompt,50)}],['Decline',()=>{NET.chal.shift();NET.send({t:'decline',from:c.from});setTimeout(mpChallengePrompt,50)}]]);
+  modal('Challenge',`${c.name} challenges you to a best-of-three match.`,[['Accept',()=>{NET.chal.shift();NET.send({t:'accept',from:c.from});setTimeout(mpChallengePrompt,50)}],['Decline',()=>{NET.chal.shift();NET.send({t:'decline',from:c.from});setTimeout(mpChallengePrompt,50)}]]);
 }
 
 /* ---------- online draft ---------- */
@@ -6927,7 +6932,7 @@ runTimer=function(){if(!D||!D.mp)return _runTimer();clearInterval(D.timer);D.tim
   const tick=()=>{D.left=Math.max(0,Math.ceil((D.deadline-Date.now())/1000));renderTimer()};if(D.deadline){tick();D.timer=setInterval(tick,500)}};
 const _renderDraft=renderDraft;
 renderDraft=function(){_renderDraft();if(!D||!D.mp)return;
-  if(D.waiting)$('dInfo').textContent+=' · Waiting for the other drafters…';
+  if(D.waiting)$('dInfo').textContent+=' · Waiting for the other drafters…';$('dPack').classList.toggle('wait',!!D.waiting);
   $('dPick').disabled=D.sel==null||D.waiting;$('dDir').textContent=D.dir===-1?'Passing right':'Passing left';
   $('dSeats').querySelectorAll('.dr').forEach((el,k)=>{const s=D.seats[k];if(s&&s.wait&&k)el.querySelector('.c').textContent=s.pool.length+' · picking'});
 };
@@ -6939,14 +6944,16 @@ show=function(s){_show(s);if(s==='mp')renderMp();if(s==='deck'&&cur&&cur.mp)$('k
 
 /* ---------- matches ---------- */
 function mpMatch(m){
-  NET.match={id:m.id,host:m.host,bot:!!m.bot,oppSeat:m.oppSeat,oppName:m.oppName,wins:[0,0],game:0,over:false,oppPool:m.oppPool};
+  if(NET.match&&NET.match.id===m.id){if(m.host&&G&&G.opts&&G.opts.mp&&!G.over)snapNow();else if(!m.host)NET.relay({op:'needSnap'});return}
+  const saved=(()=>{try{const x=JSON.parse(localStorage.getItem('hc-match')||'null');return x&&x.id===m.id?x:null}catch(e){return null}})();
+  NET.match={id:m.id,host:m.host,bot:!!m.bot,oppSeat:m.oppSeat,oppName:m.oppName,wins:saved?saved.wins:[0,0],game:saved?saved.game-1:0,over:false,oppPool:m.oppPool};
   const R=NET.room,me=R.seats[R.you];
   if(m.bot){const b=autoBuild(m.oppPool);NET.match.opp={deck:deckList(b),sb:m.oppPool.filter(n=>!b.main.includes(n)),name:m.oppName};return mpNextGame()}
-  if(m.host){NET.match.waitDeck=true;modal('Match',`Starting your match against ${esc(m.oppName)}…`,[['OK',()=>{}]]);if(m.resume)NET.relay({op:'needDeck'})}
-  else{const b=cur.build;NET.relay({op:'deck',deck:deckList(b),sb:b.side.slice(),zeta:MP.zeta||null,name:me.name,stops:{y:[...stops.y],o:[...stops.o]}});modal('Match',`Starting your match against ${esc(m.oppName)}…`,[['OK',()=>{}]])}
+  if(m.host){NET.match.waitDeck=true;modal('Match',`Starting your match against ${m.oppName}…`,[['OK',()=>{}]]);if(m.resume)NET.relay({op:'needDeck'})}
+  else{const b=cur.build;NET.relay({op:'deck',deck:deckList(b),sb:b.side.slice(),zeta:MP.zeta||null,name:me.name,stops:{y:[...stops.y],o:[...stops.o]}});modal('Match',`Starting your match against ${m.oppName}…`,[['OK',()=>{}]])}
 }
 function mpNextGame(){
-  const M=NET.match,R=NET.room,me=R.seats[R.you],b=cur.build;M.game++;
+  const M=NET.match,R=NET.room,me=R.seats[R.you],b=cur.build;M.game++;try{localStorage.setItem('hc-match',JSON.stringify({id:M.id,wins:M.wins,game:M.game}))}catch(e){}
   $('modal').classList.remove('on');
   newGame({me:me.name,opp:M.oppName,deck:deckList(b),sb:b.side.slice(),oppDeck:M.opp.deck,oppSb:M.opp.sb,zeta:MP.zeta||null,oppZeta:M.opp.zeta||null,remote:!M.bot,mp:true,game:M.game,
     lostPrev:M.game>1?[M.wins[1]>M.wins[0],M.wins[0]>M.wins[1]]:null,label:`${R.name} · Vs. ${M.oppName}`});
@@ -6954,9 +6961,11 @@ function mpNextGame(){
   snapNow();
 }
 function mpMatchEnd(m){
+  const wasLive=NET.match&&!NET.match.over&&document.body.dataset.s==='duel';try{localStorage.removeItem('hc-match')}catch(e){}
   if(NET.match)NET.match.over=true;
   if(G&&(G.view||G.opts&&G.opts.mp)){G.over=true}
   NET.match=null;
+  if(wasLive&&!$('modal').classList.contains('on')){modal('Match Over',m.winner===m.you?'Your opponent left the match. You win.':'The match has ended.',[['Back to Lobby',()=>show('mp'),1]]);return}
   if(document.body.dataset.s==='duel'&&!$('modal').classList.contains('on'))show('mp');else if(document.body.dataset.s!=='duel')renderMp();
 }
 const _end=end;
@@ -6970,8 +6979,8 @@ end=function(msg,w){
   NET.relay({op:'gameOver',w:w==null?null:1-w,score:[M.wins[1],M.wins[0]],done});snapNow();
   const R=NET.room;
   if(done){const win=M.wins[0]>M.wins[1]?R.you:M.oppSeat;NET.send({t:'result',id:M.id,winner:win,score:[M.wins[0],M.wins[1]]});M.over=true;
-    modal('Match Over',`${esc(msg)}<br>${M.wins[0]>M.wins[1]?'You win the match':'You lose the match'} ${sc}.`,[['Back to Lobby',()=>show('mp'),1]])}
-  else modal('Game Over',`${esc(msg)}<br>Match score ${sc}.`,[['Next Game',()=>mpNextGame(),1]]);
+    modal('Match Over',`${msg}\n${M.wins[0]>M.wins[1]?'You win the match':'You lose the match'} ${sc}.`,[['Back to Lobby',()=>show('mp'),1]])}
+  else modal('Game Over',`${msg}\nMatch score ${sc}.`,[['Next Game',()=>mpNextGame(),1]]);
   return true;
 };
 const _con=$('bCon').onclick;
@@ -6995,9 +7004,11 @@ function queueSnap(){if(snapT)return;const d=Math.max(0,90-(Date.now()-snapLast)
 function sendSnap(){
   if(!G||!G.opts||!G.opts.remote||G.view||!NET.match)return;snapLast=Date.now();
   const me=1,cards={};
-  const vis=c=>c.zone!=='lib'&&!(c.zone==='hand'&&c.owner!==me&&!c.questRevealed&&!c.revealed)&&!(c.faceDown&&c.ctrl!==me&&c.zone==='bf'&&false);
+  const fd=c=>c.ctrl!==me&&c.owner!==me&&((c.zone==='bf'&&(c.faceDown||/^Face-down/.test(c.became||'')))||(c.zone==='ex'&&c.faceDownEx));
+  const vis=c=>c.zone!=='lib'&&!(c.zone==='hand'&&c.owner!==me&&!c.questRevealed&&!c.revealed)&&!(c.zone==='ex'&&c.faceDownEx&&c.owner!==me);
   for(const c of Object.values(G.cards)){
     if(!vis(c)){cards[c.id]={id:c.id,zone:c.zone,owner:c.owner,ctrl:c.ctrl,name:'',hidden:1};continue}
+    if(fd(c)){let ch;try{ch=chars(c)}catch(e){ch={types:['Creature'],sub:[],kw:[],cols:[],p:2,tg:2}}cards[c.id]={id:c.id,zone:c.zone,owner:c.owner,ctrl:c.ctrl,name:'',became:'Face-down 2/2',faceDown:1,tapped:c.tapped,att:c.att,blk:c.blk,dmg:c.dmg,cnt:c.cnt,sick:c.sick,mods:[],_ch:{...ch,name:'Face-down 2/2',kw:[...(ch.kw||[])]}};continue}
     let ch;try{ch=chars(c)}catch(e){ch=null}
     const o={};for(const k in c){const v=c[k];if(typeof v!=='function'&&k!=='base'&&k!=='yoinked')o[k]=v}
     if(ch)o._ch={...ch,kw:[...(ch.kw||[])],sub:ch.sub,types:ch.types,cols:ch.cols};
@@ -7014,9 +7025,11 @@ function sendSnap(){
     _ha:G.prio===me&&!G.ask&&!G.paying?(()=>{try{return hasActions(me)}catch(e){return false}})():false,_cbk:cbk,_wait:G.mode||G.dec===0?'opp':null,opts:{label:G.opts.label,game:G.opts.game,mp:true},extra:G.extra,turnFlags:G.turnFlags};
   const s=swapDeep(base);s.p=[P[1],P[0]].map(swapDeep);s.cards={};for(const id in cards)s.cards[id]=swapDeep(cards[id]);
   if(s._cbk)s._cbk=base._cbk;
+  if(s.paying)s.paying.i=0;
   NET.relay({op:'snap',s,uid});
 }
 const _logNet=log;
+logP=function(i,m){if(G&&G.opts&&G.opts.remote&&!G.view&&NET.match){if(i===1)return NET.relay({op:'log',h:String(m)});return _logNet(m)}log(m)};
 log=function(html){_logNet(html);if(G&&G.opts&&G.opts.remote&&!G.view&&NET.match)NET.relay({op:'log',h:String(html)})};
 const _renderNet=render;
 render=function(){_renderNet();if(G&&G.opts&&G.opts.remote&&!G.view)queueSnap()};
@@ -7025,13 +7038,14 @@ render=function(){_renderNet();if(G&&G.opts&&G.opts.remote&&!G.view)queueSnap()}
 function onRelay(d){
   if(!d)return;const M=NET.match;
   switch(d.op){
-    case 'deck':if(M&&M.host){M.opp={deck:d.deck,sb:d.sb,zeta:d.zeta,name:d.name,stops:d.stops};M.waitDeck=false;if(!G||!G.opts||!G.opts.mp||G.over||!M.game)mpNextGame();else snapNow()}break;
+    case 'deck':if(M&&M.host){M.opp={deck:d.deck,sb:d.sb,zeta:d.zeta,name:d.name,stops:d.stops};M.waitDeck=false;if(G&&G.opts&&G.opts.mp&&!G.over&&M.game)snapNow();else mpNextGame()}break;
+    case 'needSnap':if(M&&M.host)snapNow();break;
     case 'needDeck':if(M&&!M.host){const b=cur.build;NET.relay({op:'deck',deck:deckList(b),sb:b.side.slice(),zeta:MP.zeta||null,name:NET.room.seats[NET.room.you].name,stops:{y:[...stops.y],o:[...stops.o]}})}break;
     case 'peerBack':if(M&&M.host)snapNow();break;
     case 'peerGone':if(document.body.dataset.s==='duel')log(`<span class="n">${esc(M?M.oppName:'Your opponent')}</span> lost connection. Waiting for them to come back…`);break;
     case 'snap':guestSnap(d.s);break;
     case 'log':if(G&&G.view)_logNet(d.h);break;
-    case 'gameOver':if(G&&G.view){const won=d.w===0;modal(d.done?'Match Over':'Game Over',`${won?'You won the game.':d.w==null?'The game is a draw.':'You lost the game.'}<br>${d.done?(d.score[0]>d.score[1]?'You win the match':'You lose the match')+' ':'Match score '}${d.score[0]}–${d.score[1]}.`,[[d.done?'Back to Lobby':'OK',()=>{if(d.done)show('mp')},1]])}break;
+    case 'gameOver':if(G&&G.view){const won=d.w===0;modal(d.done?'Match Over':'Game Over',`${won?'You won the game.':d.w==null?'The game is a draw.':'You lost the game.'}\n${d.done?(d.score[0]>d.score[1]?'You win the match':'You lose the match')+' ':'Match score '}${d.score[0]}–${d.score[1]}.`,[[d.done?'Back to Lobby':'OK',()=>{if(d.done)show('mp')},1]])}break;
     case 'act':if(M&&M.host)hostAct(d.a);break;
     case 'ab':if(G&&G.view&&G.ask&&G.ask.kind==='block'){G.ask.pairs=d.pairs||{};G.ask.note=Object.keys(G.ask.pairs).length?'':'No good blocks found.';render()}break;
   }
@@ -7043,7 +7057,7 @@ function guestSnap(s){
   for(const id in s.cards){const c=s.cards[id];if(c._ch)c._ch.kw=new Set(c._ch.kw||[])}
   if(keep&&keep.ask&&s.ask&&keep.ask.kind===s.ask.kind&&(s.ask.kind==='attack'||s.ask.kind==='block')&&keep.ask.local){s.ask.sel=keep.ask.sel;s.ask.pairs=keep.ask.pairs;s.ask.pick=keep.ask.pick;s.ask.hist=keep.ask.hist;s.ask.local=true;s.ask.note=keep.ask.note}
   G={...s,view:true,cards:s.cards,trig:[],delayed:[],ask:s.ask?{...s.ask,cb:()=>{}}:null};
-  if(!keep||keep.opts.game!==s.opts.game){$('log').innerHTML='';$('tinfo').textContent=s.opts.label;$('minfo').textContent=`Game ${s.opts.game}`}
+  if(!keep||keep.opts.game!==s.opts.game){$('log').innerHTML='';$('tinfo').textContent=`${NET.room?NET.room.name:''} · Vs. ${NET.match?NET.match.oppName:''}`;$('minfo').textContent=`Game ${s.opts.game}`}
   if(document.body.dataset.s!=='duel'){$('modal').classList.remove('on');show('duel')}
   render();
 }
@@ -7086,6 +7100,10 @@ function hostAct(a){
   }catch(e){console.error(e)}
   render();
 }
+
+$('dPack').addEventListener('click',e=>{if(!D||!D.mp||D.waiting)return;const c=e.target.closest('.card');if(c)NET.send({t:'sel',k:+c.dataset.k})});
+setInterval(()=>{if(NET.chal.length&&!$('modal').classList.contains('on'))mpChallengePrompt()},1000);
+if(localStorage.getItem('hc-inroom')&&NET.token)setTimeout(()=>NET.connect(),300);
 
 </script>
 <script>

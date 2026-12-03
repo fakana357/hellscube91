@@ -247,7 +247,8 @@ document.addEventListener('pointerdown',e=>{
 });
 function cdTarget(x,y){
   const a=G.ask;const els=document.elementsFromPoint(x,y);
-  if(a.kind==='attack'){if(els.some(e=>e.id==='combat'||e.id==='bfOpp'||e.closest&&e.closest('#combat')))return {k:'in'};if(els.some(e=>e.id==='bfYou'||e.closest&&e.closest('#bfYou')))return {k:'out'};return null}
+  const inR=(el,x,y)=>{const r=el.getBoundingClientRect();return r.height>0&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom};
+  if(a.kind==='attack'){if(inR($('combat'),x,y)||inR($('bfOpp'),x,y))return {k:'in'};if(els.some(e=>e.id==='bfYou'||e.closest&&e.closest('#bfYou')))return {k:'out'};return null}
   const cc=els.map(e=>e.closest&&e.closest('.cc[data-at]')).find(Boolean);if(cc)return {k:'blk',at:+cc.dataset.at,el:cc};
   if(els.some(e=>e.id==='bfYou'||e.closest&&e.closest('#bfYou')))return {k:'out'};return null;
 }

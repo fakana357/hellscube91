@@ -346,10 +346,11 @@ function payPlan0(i,cost,x=0,exclude=new Set()){
   for(const j of freeIdx().filter(j=>!units[j].only).slice(0,genTotal)){const u=units[j];take(u,u.opts[0])}
   return plan;
 }
-function humanPay(i,cost,x,ex,cb){if(G.p[i].bot||G.diag||costEmpty(cost)){const ok=pay(i,cost,x,ex||undefined);if(!ok)log('Not enough mana.');return cb(ok)}
-  if(!canPay(i,cost,x,ex||undefined)){log('Not enough mana.');return cb(false)}
+function logP(i,m){log(m)}
+function humanPay(i,cost,x,ex,cb){if(G.p[i].bot||G.diag||costEmpty(cost)){const ok=pay(i,cost,x,ex||undefined);if(!ok)logP(i,'Not enough mana.');return cb(ok)}
+  if(!canPay(i,cost,x,ex||undefined)){logP(i,'Not enough mana.');return cb(false)}
   G.paying={i,cost,x,ex,cb};render()}
-function payFromPool(auto){const P=G.paying;if(!P)return;let ok;if(auto)ok=pay(P.i,P.cost,P.x,P.ex||undefined);else{const ex=new Set([...(P.ex||[]),...G.p[P.i].bf]);ok=pay(P.i,P.cost,P.x,ex)}if(!ok){log('Not enough mana in your mana pool yet.');return render()}G.paying=null;P.cb(true);render()}
+function payFromPool(auto){const P=G.paying;if(!P)return;let ok;if(auto)ok=pay(P.i,P.cost,P.x,P.ex||undefined);else{const ex=new Set([...(P.ex||[]),...G.p[P.i].bf]);ok=pay(P.i,P.cost,P.x,ex)}if(!ok){logP(P.i,'Not enough mana in your mana pool yet.');return render()}G.paying=null;P.cb(true);render()}
 function cancelPay(){const P=G.paying;if(!P)return;G.paying=null;for(const id of Object.keys(G.manaUndo||{})){const c=C(+id);if(c&&c.ctrl===P.i&&canUndoMana(c))undoMana(c)}P.cb(false);render()}
 function costText(k,x){let t='';if(k.x&&!x)t+='{X}'.repeat(k.x);if(k.g||(k.x&&x))t+=`{${k.g+(x?k.x*x:0)}}`;for(const c of k.c)t+=`{${c}}`;for(const h of k.h)t+=`{${h.join('/')}}`;for(const a of k.anti||[])t+=`{A${a}}`;t+='{?}'.repeat(k.any||0);t+='{½}'.repeat(k.half||0);t+='{HR}'.repeat(k.hr||0);return t||'{0}'}
 function canPay(i,cost,x=0,ex){return !!payPlan(i,cost,x,ex)}
@@ -575,7 +576,7 @@ function checkSBA(){if(G.timeStop!=null)return false;if(G.handSeven===G.turn&&!G
   while(again){
     again=false;
     const l=G.p.map((p,k)=>(p.life<=0||p.drewEmpty||p.lost||(p.poison||0)>=10)&&!perms().some(s=>s.ctrl===k&&sc(s).cantLose));
-    if(l[0]||l[1]){end(l[0]&&l[1]?'The game is a draw.':l[0]?`${G.p[1].name} has won the game.`:'You have won the game.',l[0]&&l[1]?-1:l[0]?1:0);return true}
+    if(l[0]||l[1]){end(l[0]&&l[1]?'The game is a draw.':l[0]?`${G.p[1].name} has won the game.`:`${G.p[0].name} has won the game.`,l[0]&&l[1]?-1:l[0]?1:0);return true}
     for(const c of perms()){
       const ch=chars(c);
       if(ch.types.includes('Creature')){

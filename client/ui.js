@@ -497,7 +497,7 @@ setInterval(()=>{
   if(!G||G.over||G.paused||document.body.dataset.s!=='duel')return;
   const h=G.ask?G.ask.pi:G.dec!=null?G.dec:G.prio;if(h==null)return;
   const p=G.p[h];p.clock--;
-  if(p.clock<=0){log(`${PN(h)} has run out of time.`);end(h?'You have won the game.':`${G.p[1].name} has won the game.`,h?0:1)}else{const k=$(h?'pOpp':'pYou').querySelector('.clk');if(k){k.textContent=fmt(p.clock);k.classList.toggle('low',p.clock<120)}}
+  if(p.clock<=0){log(`${PN(h)} has run out of time.`);end(`${G.p[h?0:1].name} has won the game.`,h?0:1)}else{const k=$(h?'pOpp':'pYou').querySelector('.clk');if(k){k.textContent=fmt(p.clock);k.classList.toggle('low',p.clock<120)}}
 },1000);
 renderBar();
 
