@@ -1,0 +1,279 @@
+/* ---------- Arena-style table: rows, piles, focus, menus, drag, animations ---------- */
+const MEGA=8;
+function rowOf(c){const ch=chars(c);if(ch.types.includes('Creature'))return 0;if(ch.types.includes('Land'))return 1;if(ch.types.includes('Artifact'))return 2;if(ch.types.includes('Enchantment'))return 3;return 0}
+function grpKey(c,cls){
+  if(G.p.some(p=>p.bf.some(id=>C(id).attached===c.id)))return 'u'+c.id;
+  if(c.attached!=null||c.blk)return 'u'+c.id;
+  if(G.p.some(p=>p.bf.some(id=>C(id).blk===c.id)))return 'u'+c.id;
+  return [c.became||c.name,c.tapped,c.flipped,c.dmg||0,JSON.stringify(c.cnt||{}),(c.mods||[]).map(m=>m.k+':'+JSON.stringify(m.v)).join('|'),c.sick&&is(c,'Creature'),c.faceDown||0,c.token||0,cls,ptStr(chars(c).p)+'/'+ptStr(chars(c).tg)].join('~');
+}
+function groupRow(cards){
+  const out=[],m=new Map();
+  for(const c of cards){const cls=cardCls(c),k=grpKey(c,cls);let g=m.get(k);if(!g){g={k,cls,cards:[]};m.set(k,g);out.push(g)}g.cards.push(c)}
+  return out;
+}
+function grpHTML(g){
+  const n=g.cards.length,c0=g.cards[0],tp=c0.tapped?' tp':'',u=c0.tapped?'calc(var(--cw)/.716)':'var(--cw)';
+  if(n===1)return instHTML(c0,g.cls);
+  if(n>=MEGA)return `<div class="mega${tp}" style="--u:${u}" data-grp="${g.cards.map(c=>c.id).join(',')}">${instHTML(c0,g.cls)}<b class="mgn">×${n}</b></div>`;
+  return `<div class="pile" style="--n:${n};--u:${u}">${g.cards.map((c,k)=>instHTML(c,g.cls).replace('<div class="card','<div style="--k:'+k+'" class="card')).join('')}</div>`;
+}
+function combatState(){
+  const a=G.ask&&G.ask.pi===0&&!G.p[0].bot?G.ask:null;
+  const atk=a&&a.kind==='attack'?[...(a.sel||[])]:G.attackers.filter(id=>C(id)&&C(id).zone==='bf');
+  const blk={};
+  if(a&&a.kind==='block')for(const b in a.pairs)(blk[a.pairs[b]]=blk[a.pairs[b]]||[]).push(+b);
+  else for(const c of [...G.p[0].bf,...G.p[1].bf].map(C)){if(c.blk!=null&&atk.includes(c.blk))(blk[c.blk]=blk[c.blk]||[]).push(c.id)}
+  const on=!!(atk.length||(a&&a.kind==='attack'));
+  return {on,atk,blk,ids:new Set([...atk,...Object.values(blk).flat()])};
+}
+let CS={on:false,atk:[],blk:{},ids:new Set()};
+renderBf=function(i){
+  if(i===0)CS=combatState();
+  const ids=G.p[i].bf.map(C).filter(c=>!CS.ids.has(c.id));
+  const top=ids.filter(c=>rowOf(c)===0),bot=ids.filter(c=>rowOf(c)>0).sort((a,b)=>rowOf(a)-rowOf(b));
+  const row=a=>`<div class="bfr">${groupRow(a).map(grpHTML).join('')}</div>`;
+  $(i?'bfOpp':'bfYou').innerHTML=i?row(bot)+row(top):row(top)+row(bot);
+};
+function renderCombat(){
+  const z=$('combat'),on=CS.on&&document.body.dataset.s==='duel';
+  z.classList.toggle('on',on);
+  if(!on){z.innerHTML='';return}
+  const me0=G.active===0;
+  const cols=[],seen=new Map();
+  for(const id of CS.atk){const at=C(id);if(!(CS.blk[id]||[]).length){const k=grpKey(at,cardCls(at));const g=seen.get(k);if(g){g.push(id);continue}const ng=[id];seen.set(k,ng);cols.push(ng)}else cols.push([id])}
+  const megaCol=g=>{const at=C(g[0]);return `<div class="cc" data-at="${g[0]}"><div class="ch">${me0?'':`<div class="mega" style="--u:var(--zc);--cw:var(--zc)" data-grp="${g.join(',')}">${instHTML(at,cardCls(at)+' atk0')}<b class="mgn">×${g.length}</b></div>`}</div><div class="ch">${me0?`<div class="mega" style="--u:var(--zc);--cw:var(--zc)" data-grp="${g.join(',')}">${instHTML(at,cardCls(at)+' atk0')}<b class="mgn">×${g.length}</b></div>`:''}</div></div>`};
+  z.innerHTML=(CS.atk.length?'':'<div class="cz0">Combat</div>')+cols.flatMap(g=>g.length>=MEGA?[megaCol(g)]:g.map(id=>colHTML(id))).join('');
+  function colHTML(id){const at=C(id),bl=(CS.blk[id]||[]).map(C);
+    const atH=instHTML(at,cardCls(at)+' atk0'),blH=bl.map(b=>instHTML(b,cardCls(b))).join('');
+    return `<div class="cc" data-at="${id}"><div class="ch">${me0?blH:atH}</div><div class="ch">${me0?atH:blH}</div></div>`}
+  const rc=cols.flatMap(g=>g.length>=MEGA?[[g[0]]]:g.map(id=>[id]));
+  const W=z.clientWidth-36,H=z.clientHeight-12,n=Math.max(1,rc.length);
+  const units=rc.reduce((s,[id])=>s+Math.max(1,(CS.blk[id]||[]).length),0)||1;
+  let w=Math.min(140,(H/2-8)*.716,(W-14*(n-1)-units*12)/units);z.style.setProperty('--zc',Math.max(24,Math.floor(w))+'px');
+}
+function layoutRows(){
+  const mid=$('mid'),hh=$('hand').offsetHeight,avail=mid.clientHeight-39-hh,sOn=!!(G&&G.stack.length),cOn=!!CS.on,R=document.documentElement.style;
+  document.body.classList.toggle('busy',cOn);document.body.classList.toggle('fxmin',sOn&&!!G.ask&&G.ask.pi===0||!!G.paying);
+  R.setProperty('--czh',cOn?Math.round(Math.min(260,avail*.33))+'px':'0px');
+}
+function placePools(){
+  for(const [pid,bid,top] of [['poolY','bfYou',0],['poolO','bfOpp',1]]){const p=$(pid),b=$(bid);const w=p.innerHTML?p.offsetWidth+14:0;b.style.setProperty('--plw',w+'px');
+    p.style.top=(top?b.offsetTop+10:b.offsetTop+b.offsetHeight-p.offsetHeight-10)+'px';p.style.bottom='auto'}
+}
+function fitBf(){
+  for(const id of ['bfOpp','bfYou']){
+    const bf=$(id);if(!bf)continue;const cs=getComputedStyle(bf);
+    const W=bf.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),Hh=bf.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+    const rows=[...bf.querySelectorAll(':scope>.bfr')].filter(r=>r.children.length);
+    const nr=Math.max(1,rows.length),gap=8;let w=Math.min(150,(Hh-gap*(nr-1))/nr*.716);
+    for(const r of rows){let units=0,items=0;
+      for(const el of r.children){items++;const t=(el.classList.contains('tap')||el.classList.contains('tp')||el.querySelector(':scope>.card.tap'))?1/.716:1;
+        if(el.classList.contains('pile'))units+=t+t*.16*(el.children.length-1);else if(el.classList.contains('mega'))units+=t+10/Math.max(w,1);else units+=t}
+      if(units)w=Math.min(w,(W-gap*(items-1))/units)}
+    bf.style.setProperty('--cw',Math.max(12,Math.floor(w))+'px');
+  }
+}
+new ResizeObserver(()=>{if(G&&document.body.dataset.s==='duel'){layoutRows();placePools();fitBf();drawArrows()}}).observe($('mid'));
+
+/* ---------- focus on the top of the stack ---------- */
+function itemText(s){
+  const c=C(s.src);let tx='';
+  if(s.kind==='spell'){const d=defOf(c?c.name:s.name);const f=d.faces.find(f=>f.n===s.name)||d.faces[0];tx=(s.modeLabel?s.modeLabel+'\n':'')+(f.o||'')}
+  else{const ab=s.key!=null&&c&&abilities(c)[s.key];tx=s.text||(ab&&typeof ab.label==='string'?ab.label:'')||(s.kind==='trigger'?'Triggered ability':'Activated ability')}
+  return tx.charAt(0).toUpperCase()+tx.slice(1);
+}
+renderStack=function(){
+  const on=G.stack.length>0;$('stackw').classList.toggle('on',on);
+  const a=G.ask&&G.ask.pi===0&&G.ask.kind==='target'?G.ask:null;
+  $('stackl').innerHTML='';if(0)G.stack.slice().reverse().map(s=>{
+    const c=C(s.src),tg=a&&a.legal.some(o=>o.t==='stack'&&o.sid===s.sid)?' tgt':'';
+    const lbl='';
+    return `<div class="si${tg}" data-sid="${s.sid}">${cardHTML(c.name,{id:c.id})}<div><span class="sl">${lbl}${s.targets?.filter(Boolean).length?' → '+s.targets.filter(Boolean).map(objLabel).join(', '):''}</span><span class="sx">${manaHTML(s.kind==='spell'?'':itemText(s))}</span></div></div>`;
+  }).join('');
+  const f=$('focus'),top=G.stack[G.stack.length-1];
+  f.classList.toggle('on',on);if(!on){f.innerHTML='';f.dataset.k='';return}
+  const html=G.stack.map((s,k)=>{const c=C(s.src),isTop=k===G.stack.length-1,tg=a&&a.legal.some(o=>o.t==='stack'&&o.sid===s.sid)?' tgt':'';
+    const who=s.ctrl===0?'You':esc(G.p[1].name);
+    const head=s.kind==='spell'?`${who} cast${s.ctrl===0?'':'s'}${s.copy?' a copy of':''}`:s.kind==='trigger'?`${esc(dname(chars(c).name||s.name))} triggers`:`${who} activate${s.ctrl===0?'':'s'} an ability`;
+    const tgs=(s.targets||[]).filter(Boolean);
+    const txt=isTop?`<div class="ft" title="Click to continue"><span class="fh">${head}</span><span class="fn">${esc(dname(s.name))}${s.x>0?` · X=${s.x}`:''}</span><span class="fx">${manaHTML(itemText(s)).replace(/\n/g,'<br>')}</span>${tgs.length?`<span class="fg">→ ${tgs.map(objLabel).join(', ')}</span>`:''}${G.prio===0&&!G.ask&&!G.paying&&!G.autoP?`<button class="btn pri fok">${hasActions(0)?'Resolve':'OK'}</button>`:''}</div>`:'';
+    return `<div class="si${isTop?' top':''}${s.ctrl!==0?' op':''}${tg}" data-sid="${s.sid}"><b class="sn">${k+1}</b><div class="fc">${cardHTML(c.name,{id:c.id,plain:1})}${!isTop&&tgs.length?`<span class="scap">→ ${tgs.map(objLabel).join(', ')}</span>`:''}</div>${txt}</div>`}).join('');
+  if(f.dataset.k!==html){f.innerHTML=html;f.dataset.k=html}
+};
+$('focus').addEventListener('click',e=>{if(e.target.closest('.fok'))ok()});
+function elFor(o){
+  if(!o)return null;
+  if(o.t==='player')return document.querySelector(`#${o.p?'pOpp':'pYou'} .av .lf`);
+  if(o.t==='stack')return document.querySelector(`#focus .si[data-sid="${o.sid}"] .card`);
+  const c=C(o.id);if(!c)return null;
+  const g=c.zone==='bf'&&document.querySelector(`#combat .card[data-id="${o.id}"],#bfYou .card[data-id="${o.id}"],#bfOpp .card[data-id="${o.id}"]`);
+  if(g)return g;
+  const m=[...document.querySelectorAll('.mega[data-grp]')].find(x=>x.dataset.grp.split(',').includes(String(o.id)));
+  return m||document.querySelector(`#hand .card[data-id="${o.id}"]`);
+}
+function drawArrows(){
+  const sv=$('arrows');document.querySelectorAll('.tgd,.srcf').forEach(e=>e.classList.remove('tgd','srcf'));
+  if(!G||document.body.dataset.s!=='duel'||!G.stack.length){sv.innerHTML='';return}
+  const top=G.stack[G.stack.length-1],fc=document.querySelector('#focus .si.top .card');
+  const src=C(top.src)&&C(top.src).zone==='bf'&&elFor({t:'card',id:top.src});if(src&&src.classList.contains('card'))src.classList.add('srcf');
+  let p='';const col=top.ctrl===0?'#ffb066':'#ff5040';
+  for(const s of G.stack.slice(0,-1)){const el=document.querySelector(`#focus .si[data-sid="${s.sid}"] .card`);if(!el)continue;const a=el.getBoundingClientRect(),x1=a.left+a.width/2,y1=a.top+a.height*.5,cl=s.ctrl===0?'rgba(255,176,102,.45)':'rgba(255,80,64,.45)';
+    for(const o of (s.targets||[]).filter(Boolean)){const t2=elFor(o);if(!t2)continue;const b=t2.getBoundingClientRect(),x2=b.left+b.width/2,y2=b.top+b.height/2;p+=`<path d="M${x1} ${y1} Q${(x1+x2)/2} ${Math.min(y1,y2)-40} ${x2} ${y2}" style="color:${cl};stroke:${cl};stroke-width:2"/>`}}
+  if(fc){const a=fc.getBoundingClientRect();const x1=a.left+a.width/2,y1=a.top+a.height*.5;
+    for(const o of (top.targets||[]).filter(Boolean)){const el=elFor(o);if(!el)continue;
+      (el.classList.contains('lf')?el.closest('.av'):el).classList.add('tgd');
+      const b=el.getBoundingClientRect(),x2=b.left+b.width/2,y2=b.top+b.height/2;
+      const mx=(x1+x2)/2,my=Math.min(y1,y2)-60;
+      p+=`<path d="M${x1} ${y1} Q${mx} ${my} ${x2} ${y2}" style="color:${col};stroke:${col}"/><circle cx="${x2}" cy="${y2}" r="6" fill="${col}"/>`}}
+  sv.innerHTML=p;
+}
+
+/* ---------- action menu ---------- */
+let mPt={x:innerWidth/2,y:innerHeight/2};
+document.addEventListener('pointerdown',e=>{mPt={x:e.clientX,y:e.clientY};if(!e.target.closest('#amenu'))hideMenu()},true);
+function hideMenu(){$('amenu').classList.remove('on')}
+function showMenu(title,items,pt=mPt){
+  const m=$('amenu');m.innerHTML=(title?`<div class="mh">${fixTxt(String(title))}</div>`:'')+items.map((it,k)=>it.nums?`<div class="nums">${it.nums.map(n=>`<button data-n="${n}">${n}</button>`).join('')}</div>`:`<button data-k="${k}">${fixTxt(manaHTML(it[0]))}</button>`).join('');
+  m.classList.add('on');const w=m.offsetWidth,h=m.offsetHeight;
+  m.style.left=Math.max(8,Math.min(innerWidth-w-8,pt.x+10))+'px';m.style.top=Math.max(8,Math.min(innerHeight-h-8,pt.y-h-10))+'px';
+  m.onclick=e=>{const b=e.target.closest('button');if(!b)return;hideMenu();window.zBlock=Date.now()+1200;zHide();if(b.dataset.n){const it=items.find(x=>x.nums);it.pick(+b.dataset.n)}else items[+b.dataset.k][1]()};
+}
+function runOpt(c,o){if(o.kind==='land')return playLand(0,c,o.face);if(o.kind==='cast')return cast(0,c,o.mode,render);activate(0,c,o.key,render)}
+const isManaOpt=(c,o)=>o.mana!=null?o.mana:o.kind==='ability'&&!!abilities(c)[o.key]?.mana;
+const isSacOpt=(c,o)=>o.sac!=null?o.sac:!!(abilities(c)[o.key].cost?.sac||abilities(c)[o.key].pre);
+humanUse=function(c){
+  if(c.ctrl===0&&canUndoMana(c)&&!G.ask){undoMana(c);return render()}
+  const opts=playable(0,c);if(!opts.length)return;
+  if(opts.length===1&&(c.zone==='hand'||(isManaOpt(c,opts[0])&&(G.paying||!isSacOpt(c,opts[0])))))return runOpt(c,opts[0]);
+  showMenu(esc(dname(chars(c).name)),opts.map(o=>[o.label,()=>runOpt(c,o)]));
+};
+function countMenu(title,max,cb){const nums=[];for(let k=1;k<=Math.min(max,40);k++)nums.push(k);showMenu(title,[{nums,pick:cb}])}
+function megaClick(ids){
+  const cs=ids.map(C).filter(Boolean),a=G.ask&&G.ask.pi===0?G.ask:null;
+  if(a){
+    if(a.kind==='target'){const c=cs.find(c=>a.legal.some(o=>o.t==='card'&&o.id===c.id));if(c)answer({t:'card',id:c.id});return}
+    if(a.kind==='attack'){const cand=cs.filter(c=>a.cands.includes(c.id));if(!cand.length)return;const on=cand.filter(c=>a.sel.includes(c.id)).length;
+      return countMenu(`Attack with how many? (${on} now)`,cand.length,n=>{cHist(a);a.sel=a.sel.filter(id=>!cand.some(c=>c.id===id));a.sel.push(...cand.slice(0,n).map(c=>c.id));render()})}
+    if(a.kind==='block'){if(a.pick){const at=cs.find(c=>G.attackers.includes(c.id)&&canBlock(C(a.pick),c));if(at){cHist(a);a.pairs[a.pick]=at.id;a.pick=null;render()}return}const c=cs.find(c=>a.cands.includes(c.id)&&!a.pairs[c.id]);if(c){a.pick=c.id;render()}return}
+    return;
+  }
+  if(G.paying||G.prio===0){
+    const und=cs.filter(c=>canUndoMana(c));if(und.length&&!G.ask){return countMenu('Untap how many?',und.length,n=>{und.slice(0,n).forEach(undoMana);render()})}
+    const use=cs.filter(c=>playable(0,c).length);if(!use.length)return;
+    const opts=playable(0,use[0]);
+    const go=o=>{const same=use.filter(c=>playable(0,c).some(p=>p.label===o.label));
+      if(!isManaOpt(use[0],o)||same.length<2)return runOpt(use[0],o);
+      countMenu(`${esc(o.label)} — how many?`,same.length,n=>{for(const c of same.slice(0,n)){const p=playable(0,c).find(p=>p.label===o.label);if(p)runOpt(c,p)}render()})};
+    if(opts.length===1)return go(opts[0]);
+    showMenu(esc(dname(chars(use[0]).name)),opts.map(o=>[o.label,()=>go(o)]));
+  }
+}
+document.addEventListener('click',e=>{
+  if(document.body.dataset.s!=='duel'||!G||G.over)return;
+  const mg=e.target.closest('.mega[data-grp]');if(!mg)return;
+  e.stopImmediatePropagation();megaClick(mg.dataset.grp.split(',').map(Number));
+},true);
+
+/* ---------- drag a card from hand onto the table ---------- */
+let drg=null,dragEnd=0;
+document.addEventListener('pointerdown',e=>{
+  if(e.button!==0||document.body.dataset.s!=='duel'||!G)return;
+  const el=e.target.closest('#hand .card[data-id]');if(!el)return;
+  drg={el,id:+el.dataset.id,x:e.clientX,y:e.clientY,on:false,w:el.getBoundingClientRect().width};
+});
+document.addEventListener('pointermove',e=>{
+  if(!drg)return;
+  if(!drg.on){if(Math.hypot(e.clientX-drg.x,e.clientY-drg.y)<10)return;
+    const c=C(drg.id);if(!c||!playable(0,c).length||G.ask||G.mode){drg=null;return}
+    drg.on=true;zHide();const d=$('drag');d.innerHTML=cardHTML(c.name,{id:c.id});d.style.width=drg.w+'px';d.classList.add('on');drg.el.classList.add('drg');document.body.classList.add('dragging')}
+  const d=$('drag');d.style.left=e.clientX+'px';d.style.top=e.clientY+'px';
+});
+document.addEventListener('pointerup',e=>{
+  if(!drg)return;const d=drg;drg=null;if(!d.on)return;
+  dragEnd=Date.now();window.zBlock=dragEnd+1200;$('drag').classList.remove('on');$('drag').innerHTML='';document.body.classList.remove('dragging');d.el.classList.remove('drg');
+  const h=$('hand').getBoundingClientRect(),m=$('mid').getBoundingClientRect();
+  if(e.clientY<h.top-10&&e.clientX>m.left&&e.clientX<m.right){const c=C(d.id);if(c&&c.zone==='hand'){mPt={x:e.clientX,y:e.clientY};flySrc={id:c.id,x:e.clientX,y:e.clientY,w:d.w};flagCC({x:e.clientX,y:e.clientY});humanUse(c)}}
+});
+document.addEventListener('click',e=>{if(Date.now()-dragEnd<250&&e.target.closest('#hand')){e.stopImmediatePropagation();e.preventDefault()}},true);
+
+/* ---------- animations: cards fly between hand, stack and table ---------- */
+let menuAsk=null,inCC=false,lastCC=0,lastPt={x:0,y:0},arT=null,flySrc=null,lastTurnKey='',prevDmg={},prevLife=[null,null];
+const FLYSEL='#focus .card[data-id],#combat .card[data-id],#hand .card[data-id],#bfYou .card[data-id],#bfOpp .card[data-id]';
+function snap(){const m=new Map();for(const el of document.querySelectorAll(FLYSEL)){const r=el.getBoundingClientRect();if(r.width)m.set(el.dataset.id,{x:r.left+r.width/2,y:r.top+r.height/2,w:r.width})}return m}
+function flip(old){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return 0;
+  let nf=0;const oppR=$('pOpp').getBoundingClientRect(),seen=new Set();
+  for(const el of document.querySelectorAll(FLYSEL)){
+    const id=el.dataset.id;if(seen.has(id))continue;seen.add(id);
+    const r=el.getBoundingClientRect();if(!r.width)continue;
+    const nx=r.left+r.width/2,ny=r.top+r.height/2;let o=old.get(id);
+    if(!o&&flySrc&&String(flySrc.id)===id)o={x:flySrc.x,y:flySrc.y,w:flySrc.w};
+    if(!o){const c=C(+id);if(c&&c.ctrl===1&&!el.closest('#hand')&&old.size)o={x:oppR.left+oppR.width/2,y:oppR.top+oppR.height/2,w:r.width*.4};else continue}
+    const dx=o.x-nx,dy=o.y-ny;if(Math.abs(dx)<3&&Math.abs(dy)<3)continue;
+    nf++;el.animate([{translate:`${dx}px ${dy}px`,scale:String(Math.max(.2,Math.min(3,o.w/r.width))),zIndex:20},{translate:'0px 0px',scale:'1',zIndex:20}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)'});
+  }
+  flySrc=null;return nf;
+}
+function fxAfter(){
+  for(const c of [...G.p[0].bf,...G.p[1].bf].map(C)){const p=prevDmg[c.id]||0;if((c.dmg||0)>p){const el=elFor({t:'card',id:c.id});if(el){el.classList.remove('hit');void el.offsetWidth;el.classList.add('hit')}}prevDmg[c.id]=c.dmg||0}
+  G.p.forEach((p,i)=>{if(prevLife[i]!=null&&prevLife[i]!==p.life){const el=document.querySelector(`#${i?'pOpp':'pYou'} .av .lf`);if(el)el.classList.add('bump')}prevLife[i]=p.life});
+  const tk=G.turn&&!G.over?G.turn+':'+G.active:'';
+  if(tk&&tk!==lastTurnKey&&G.active===0){const b=$('banner');b.className='me';b.innerHTML='<span>Your Turn!</span>';void b.offsetWidth;b.classList.add('go')}
+  for(const i of [0,1]){const m=$(i?'pOpp':'pYou').querySelector('.mp'),el=$(i?'poolO':'poolY'),h=m?m.innerHTML:'';if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
+  lastTurnKey=tk||lastTurnKey;
+}
+const render0=render;
+render=function(){
+  if(!G||G.diag)return render0();
+  const old=document.body.dataset.s==='duel'?snap():new Map();
+  render0();
+  if(document.body.dataset.s!=='duel')return;
+  const A=G.ask;if(A&&A.pi===0&&A.kind==='choice'&&A!==menuAsk&&inCC){menuAsk=A;showMenu(A.prompt,[...A.options.map((o,k)=>[o,()=>{if(G.ask===A)answer(k)}]),...(A.cancel?[['Cancel',()=>{if(G.ask===A)answer(null)}]]:[])],lastPt)}
+  layoutRows();renderCombat();fxAfter();placePools();fitBf();const nFly=flip(old);
+  const pr=$('prompt');pr.classList.toggle('hid',!$('ptext').innerHTML.trim()&&!$('pbtns').children.length);
+  if(nFly){$('arrows').innerHTML=''}else requestAnimationFrame(drawArrows);clearTimeout(arT);arT=setTimeout(drawArrows,nFly?440:480);
+};
+addEventListener('resize',()=>{if(G&&document.body.dataset.s==='duel'){fitBf();drawArrows()}});
+
+/* ---------- combat drag & drop ---------- */
+let cdg=null,cdEnd=0;
+document.addEventListener('pointerdown',e=>{
+  if(e.button!==0||document.body.dataset.s!=='duel'||!G)return;
+  const a=G.ask&&G.ask.pi===0?G.ask:null;if(!a||(a.kind!=='attack'&&a.kind!=='block'))return;
+  const el=e.target.closest('#bfYou .card[data-id],#combat .card[data-id]');if(!el)return;
+  const id=+el.dataset.id;if(!a.cands.includes(id))return;
+  cdg={el,id,x:e.clientX,y:e.clientY,on:false,w:el.getBoundingClientRect().width};
+});
+function cdTarget(x,y){
+  const a=G.ask;const els=document.elementsFromPoint(x,y);
+  if(a.kind==='attack'){if(els.some(e=>e.id==='combat'||e.id==='bfOpp'||e.closest&&e.closest('#combat')))return {k:'in'};if(els.some(e=>e.id==='bfYou'||e.closest&&e.closest('#bfYou')))return {k:'out'};return null}
+  const cc=els.map(e=>e.closest&&e.closest('.cc[data-at]')).find(Boolean);if(cc)return {k:'blk',at:+cc.dataset.at,el:cc};
+  if(els.some(e=>e.id==='bfYou'||e.closest&&e.closest('#bfYou')))return {k:'out'};return null;
+}
+document.addEventListener('pointermove',e=>{
+  if(!cdg)return;
+  if(!cdg.on){if(Math.hypot(e.clientX-cdg.x,e.clientY-cdg.y)<10)return;cdg.on=true;zHide();const d=$('drag');d.innerHTML=instHTML(C(cdg.id));d.style.width=cdg.w+'px';d.classList.add('on','cd');cdg.el.style.opacity='.25';
+    if(G.ask.kind==='block')document.querySelectorAll('.cc[data-at]').forEach(c=>{if(canBlock(C(cdg.id),C(+c.dataset.at)))c.classList.add('dt')});else $('combat').classList.add('drop')}
+  const d=$('drag');d.style.left=e.clientX+'px';d.style.top=e.clientY+'px';
+  document.querySelectorAll('.cc.dh').forEach(c=>c.classList.remove('dh'));const t=cdTarget(e.clientX,e.clientY);if(t&&t.el&&t.el.classList.contains('dt'))t.el.classList.add('dh');
+});
+document.addEventListener('pointerup',e=>{
+  if(!cdg)return;const g=cdg;cdg=null;if(!g.on)return;
+  cdEnd=Date.now();window.zBlock=cdEnd+1200;const d=$('drag');d.classList.remove('on','cd');d.innerHTML='';g.el.style.opacity='';
+  document.querySelectorAll('.cc.dt,.cc.dh').forEach(c=>c.classList.remove('dt','dh'));$('combat').classList.remove('drop');
+  const a=G.ask;if(!a||a.pi!==0)return;const t=cdTarget(e.clientX,e.clientY);if(!t)return render();
+  const r=$('drag');flySrc={id:g.id,x:e.clientX,y:e.clientY,w:g.w};
+  if(a.kind==='attack'){a.sel=a.sel||[];const has=a.sel.includes(g.id);
+    if(t.k==='in'&&!has){cHist(a);a.sel.push(g.id)}else if(t.k==='out'&&has){cHist(a);a.sel.splice(a.sel.indexOf(g.id),1)}}
+  else{if(t.k==='blk'&&canBlock(C(g.id),C(t.at))){cHist(a);a.pairs[g.id]=t.at;a.pick=null}else if(t.k==='out'&&a.pairs[g.id]){cHist(a);delete a.pairs[g.id]}}
+  render();
+});
+document.addEventListener('click',e=>{if(Date.now()-cdEnd<250&&e.target.closest('#bfYou,#combat')){e.stopImmediatePropagation();e.preventDefault()}},true);
+
+document.addEventListener('dragstart',e=>{if(e.target.closest&&e.target.closest('.card'))e.preventDefault()});
+
+document.addEventListener('click',e=>{if(e.target.closest('#bfYou .card,#hand .card,#combat .card')){lastCC=Date.now();lastPt={x:e.clientX,y:e.clientY};inCC=true;setTimeout(()=>{inCC=false},0)}},true);
+function flagCC(pt){lastPt=pt;inCC=true;setTimeout(()=>{inCC=false},0)}
+
+document.addEventListener('click',e=>{if(G&&G.ask&&G.ask.pi===0&&G.ask.kind==='target'&&e.target.closest('.card,.av,.si')){window.zBlock=Date.now()+1500;zHide()}},true);
