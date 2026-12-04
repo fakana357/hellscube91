@@ -41,7 +41,7 @@ function roomList() {
   return [...rooms.values()].map(r => { const h = r.seats[r.host]; return { code: r.priv ? null : r.code, name: r.name, host: h ? h.name.replace(/ \(bot\)$/, '') : '', players: r.seats.filter(s => s && !s.bot).length, bots: r.seats.filter(s => s && s.bot).length, seats: r.seats.length, stage: r.stage, priv: !!r.priv, open: r.stage === 'lobby' && r.seats.some(s => !s) }; });
 }
 let listT = null;
-function listSoon() { if (listT) return; listT = setTimeout(() => { listT = null; const L = { t: 'rooms', rooms: roomList() }; for (const [tk] of conns) if (!where.has(tk)) send(tk, L); }, 150); }
+function listSoon() { if (listT) return; listT = setTimeout(() => { listT = null; const L = { t: 'rooms', rooms: roomList() }; for (const [tk] of conns) send(tk, L); }, 150); }
 
 function newSeat(name, bot, token) { return { name, bot: !!bot, token: bot ? null : token, pool: [], deck: null, sb: [], zeta: null, status: 'lobby', w: 0, l: 0, gw: 0, gl: 0, vs: null }; }
 
@@ -221,7 +221,7 @@ wss.on('connection', ws => {
       const old = conns.get(token); if (old && old !== ws) try { old.close(4000, 'replaced'); } catch { }
       conns.set(token, ws); clearTimeout(DISC.get(token)); DISC.delete(token);
       ws.send(JSON.stringify({ t: 'welcome', token }));
-      if (!where.has(token)) ws.send(JSON.stringify({ t: 'rooms', rooms: roomList() }));
+      ws.send(JSON.stringify({ t: 'rooms', rooms: roomList() }));
       const code = where.get(token), room = code && rooms.get(code);
       if (room) {
         const i = seatOf(room, token);

@@ -22,7 +22,7 @@ const MP={me:null};
 function onNet(m){
   switch(m.t){
     case 'welcome':NET.token=m.token;localStorage.setItem('hc-token',m.token);break;
-    case 'rooms':NET.rooms=m.rooms;if(document.body.dataset.s==='mp'&&!NET.room)renderMp();break;
+    case 'rooms':NET.rooms=m.rooms;if(document.body.dataset.s==='mp'&&(!NET.room||NET.room.stage==='lobby'))renderMp();break;
     case 'state':{const was=NET.room&&NET.room.stage;NET.room=m;
       if(NET.match&&!NET.match.over&&m.seats[m.you]&&m.seats[m.you].status!=='match'&&Date.now()-(NET.match.t0||0)>3000)mpMatchEnd({winner:null,you:m.you,gone:true});localStorage.setItem('hc-inroom','1');if(!was&&document.body.dataset.s==='menu'){if(m.stage==='draft'){D={mp:true}}show(m.stage==='draft'?'mp':'mp')}
       if(m.stage==='draft'&&document.body.dataset.s!=='draft'&&D&&D.mp&&D.seats)show('draft');
@@ -44,6 +44,9 @@ function onNet(m){
 }
 
 /* ---------- lobby screen ---------- */
+function roomListHTML(curCode){const L=NET.rooms||[];return `<div class="rl">${L.map(r=>{const mine=curCode&&r.code===curCode;return `<div class="rli${mine?' you':''}"><div><b>${esc(r.name)}</b><span>${esc(r.host)} · ${r.players} player${r.players===1?'':'s'}${r.bots?` + ${r.bots} bot${r.bots>1?'s':''}`:''} · ${r.seats} seats · ${r.stage==='lobby'?'Waiting':'Drafting / playing'}</span></div><span class="lk${r.priv?'':' pub'}">${r.priv?'Private':'Open'}</span>${mine?'<span class="lk pub">You are here</span>':r.stage!=='lobby'||!r.open?'<span class="lk">'+(r.stage!=='lobby'?'In progress':'Full')+'</span>':r.priv?'<button class="btn sm" data-pj>Enter Code</button>':`<button class="btn sm pri" data-jc="${r.code}">Join</button>`}</div>`}).join('')}</div>`}
+function bindRoomList(b){b.querySelectorAll('[data-jc]').forEach(x=>x.onclick=()=>{const go=()=>{NET.err='';NET.send({t:'join',code:x.dataset.jc,player:NET.name()})};if(NET.room)modal('Join Room','Leave this room and join the other one?',[['Join',go,1],['Stay',()=>{}]]);else go()});
+  b.querySelectorAll('[data-pj]').forEach(x=>x.onclick=()=>{if($('mpCode'))return $('mpCode').focus();modal('Join Room','Enter the room code.',[['Join',()=>{const v=($('nkIn')&&$('nkIn').value||'').trim().toUpperCase();if(v){NET.err='';NET.send({t:'join',code:v,player:NET.name()})}},1],['Cancel',()=>{}]]);const i=document.createElement('input');i.className='fld nkin';i.id='nkIn';i.maxLength=4;i.style.textTransform='uppercase';i.style.letterSpacing='.3em';i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('mbtn').querySelector('button').click()}};$('mbody').appendChild(i);setTimeout(()=>i.focus(),30)})}
 function renderMp(){
   const R=NET.room,b=$('mpBody');if(!b)return;
   $('mpConn').textContent=NET.up?'Connected':NET.ws?'Connecting…':'Offline';
@@ -54,7 +57,7 @@ function renderMp(){
     const needUrl=!/^https?:/.test(location.protocol)&&!new URLSearchParams(location.search).get('server');
     const L=NET.rooms||[];
     b.innerHTML=`<div class="h2">Multiplayer</div>${msg}${needUrl?`<form class="mpc" id="mpWho" style="margin-bottom:22px"><div><label class="lbl" for="mpUrl">Server</label><input class="fld" id="mpUrl" placeholder="wss://your-app.onrender.com" value="${esc(localStorage.getItem('hc-server')||'')}"></div><button class="btn">Connect</button></form>`:''}
-    <div class="mpg"><div class="mpc"><h3>Rooms</h3><div class="rl">${L.map(r=>`<div class="rli"><div><b>${esc(r.name)}</b><span>${esc(r.host)} · ${r.players} player${r.players===1?'':'s'}${r.bots?` + ${r.bots} bot${r.bots>1?'s':''}`:''} · ${r.seats} seats · ${r.stage==='lobby'?'Waiting':'Drafting / playing'}</span></div><span class="lk${r.priv?'':' pub'}">${r.priv?'Private':'Open'}</span>${r.stage!=='lobby'||!r.open?'<span class="lk">'+(r.stage!=='lobby'?'In progress':'Full')+'</span>':r.priv?'<button class="btn sm" data-pj>Enter Code</button>':`<button class="btn sm pri" data-jc="${r.code}">Join</button>`}</div>`).join('')}</div></div>
+    <div class="mpg"><div class="mpc"><h3>Rooms</h3>${roomListHTML(null)}</div></div>
       <form class="mpc" id="mpCreate"><h3>Create a room</h3>
         <div><label class="lbl" for="mpRName">Room name</label><input class="fld" id="mpRName" maxlength="40" value="${esc(NET.name())}'s Draft"></div>
         <div><label class="lbl" for="mpSeats">Seats</label><select class="fld" id="mpSeats">${[2,3,4,5,6,7,8].map(n=>`<option${n===8?' selected':''}>${n}</option>`).join('')}</select></div>
@@ -67,8 +70,7 @@ function renderMp(){
     if($('mpWho'))$('mpWho').onsubmit=e=>{e.preventDefault();who();NET.replaced=false;NET.connect()};
     $('mpCreate').onsubmit=e=>{e.preventDefault();const n=who();NET.err='';NET.replaced=false;NET.send({t:'create',name:$('mpRName').value.trim(),seats:+$('mpSeats').value,timer:+$('mpTimer').value,priv:$('mpPriv').checked,player:n})};
     $('mpJoin').onsubmit=e=>{e.preventDefault();const n=who();NET.err='';NET.replaced=false;NET.send({t:'join',code:$('mpCode').value.trim().toUpperCase(),player:n})};
-    b.querySelectorAll('[data-jc]').forEach(x=>x.onclick=()=>{NET.err='';NET.send({t:'join',code:x.dataset.jc,player:NET.name()})});
-    b.querySelectorAll('[data-pj]').forEach(x=>x.onclick=()=>$('mpCode').focus());
+    bindRoomList(b);
     if(!NET.ws&&NET.url()&&!NET.replaced)NET.connect();
     return;
   }
@@ -83,7 +85,7 @@ function renderMp(){
       ${msg}</div>
       <div><div class="h2">Seats · ${R.seats.filter(Boolean).length} of ${n}</div><div class="seats">${R.seats.map((s,i)=>!s?
         `<div class="seat empty"><span class="no">Seat ${i+1}</span><span class="nm">Open</span><div class="act">${host?`<button class="btn sm" data-ab="${i}">Add Bot</button>`:''}</div></div>`:
-        `<div class="seat${i===me?' you':''}"><span class="no">Seat ${i+1}${s.bot?' · Bot':i===R.host?' · Host':''}</span><span class="nm"><span class="mpdot${s.connected?' on':''}"></span>${esc(s.name)}</span><div class="act">${host&&i!==R.host?`<button class="btn sm" data-kk="${i}">${s.bot?'Remove':'Kick'}</button>`:''}</div></div>`).join('')}</div></div></div>`;
+        `<div class="seat${i===me?' you':''}"><span class="no">Seat ${i+1}${s.bot?' · Bot':i===R.host?' · Host':''}</span><span class="nm"><span class="mpdot${s.connected?' on':''}"></span>${esc(s.name)}</span><div class="act">${host&&i!==R.host?`<button class="btn sm" data-kk="${i}">${s.bot?'Remove':'Kick'}</button>`:''}</div></div>`).join('')}</div></div></div><div class="sec"><div class="h2">All Rooms</div>${roomListHTML(R.code)}</div>`;bindRoomList(b);
     $('mpCopy').onclick=()=>{const done=()=>{$('mpCopy').textContent='Copied';setTimeout(()=>{if($('mpCopy'))$('mpCopy').textContent='Copy'},1500)};try{navigator.clipboard.writeText(R.code).then(done,()=>{const r=document.createRange();r.selectNodeContents($('mpCodeV'));const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('copy');done()})}catch(e){}};
     if(host){$('mpSeats2').onchange=e=>NET.send({t:'seats',n:+e.target.value});$('mpTimer2').onchange=e=>NET.send({t:'timer',v:+e.target.value});$('mpStart').onclick=()=>{D={mp:true};NET.send({t:'start'})}}
     b.querySelectorAll('[data-ab]').forEach(x=>x.onclick=()=>NET.send({t:'addBot',seat:+x.dataset.ab}));
@@ -106,7 +108,7 @@ function renderMp(){
   if($('mpBack'))$('mpBack').onclick=()=>{if(NET.match)NET.match.away=false;show('duel')};
   b.querySelectorAll('[data-ch]').forEach(x=>x.onclick=()=>NET.send({t:'challenge',seat:+x.dataset.ch}));
 }
-$('mMp').onclick=()=>{NET.err='';NET.replaced=false;show('mp');NET.connect();NET.send({t:'list'})};
+$('mMp').textContent='Play';$('mMp').onclick=()=>{NET.err='';NET.replaced=false;show('mp');NET.connect();NET.send({t:'list'})};
 $('mpLeave').onclick=()=>modal('Leave Room','Leave this room? Bots will take over your seat.',[['Leave',()=>{NET.send({t:'leave'});NET.room=null;D=null;if(cur&&cur.mp)cur=null;renderMp()}],['Stay',()=>{}]]);
 function mpChallengePrompt(){
   const c=NET.chal[0];if(!c||document.getElementById('modal').classList.contains('on'))return;
