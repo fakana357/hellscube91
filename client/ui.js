@@ -756,7 +756,7 @@ loadSS();show('menu');
 const safeName=n=>(n.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/^[ .]+|[ .]+$/g,'').slice(0,120))||'card';
 $('mSet').onclick=()=>show('set');
 
-function flowBtn(){const b=$('bFlow');if(b)b.textContent=(localStorage.getItem('hc-flow')||'arena')==='mtgo'?'MTGO':'ARENA'}
+function flowBtn(){const m=(localStorage.getItem('hc-flow')||'arena')==='mtgo';const b=$('bFlow');if(b)b.textContent=m?'MTGO':'ARENA';document.body.classList.toggle('flow-arena',!m)}
 $('bFlow').onclick=()=>{const v=(localStorage.getItem('hc-flow')||'arena')==='arena'?'mtgo':'arena';localStorage.setItem('hc-flow',v);flowBtn();
   if(G&&G.view&&typeof NET!=='undefined')NET.relay({op:'flow',v});
   else if(G&&G.prio===0&&!G.ask&&!G.paying&&!G.mode&&!G.over&&!G.stack.length&&v==='arena'&&!G.diag)give(0);else if(G)render()};
