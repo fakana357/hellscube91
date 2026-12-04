@@ -57,14 +57,14 @@ function renderMp(){
     const needUrl=!/^https?:/.test(location.protocol)&&!new URLSearchParams(location.search).get('server');
     const L=NET.rooms||[];
     b.innerHTML=`<div class="h2">Multiplayer</div>${msg}${needUrl?`<form class="mpc" id="mpWho" style="margin-bottom:22px"><div><label class="lbl" for="mpUrl">Server</label><input class="fld" id="mpUrl" placeholder="wss://your-app.onrender.com" value="${esc(localStorage.getItem('hc-server')||'')}"></div><button class="btn">Connect</button></form>`:''}
-    <div class="mpg"><div class="mpc"><h3>Rooms</h3>${roomListHTML(null)}</div></div>
+    <div class="mpl"><div class="mpc mplr"><h3>Rooms</h3>${roomListHTML(null)}</div><div class="mplc">
       <form class="mpc" id="mpCreate"><h3>Create a room</h3>
         <div><label class="lbl" for="mpRName">Room name</label><input class="fld" id="mpRName" maxlength="40" value="${esc(NET.name())}'s Draft"></div>
         <div><label class="lbl" for="mpSeats">Seats</label><select class="fld" id="mpSeats">${[2,3,4,5,6,7,8].map(n=>`<option${n===8?' selected':''}>${n}</option>`).join('')}</select></div>
         <div><label class="lbl" for="mpTimer">Pick timer</label><select class="fld" id="mpTimer"><option value="0">Off</option><option value="30">30 s</option><option value="45">45 s</option><option value="60" selected>60 s</option><option value="75">75 s</option></select></div>
         <label class="chk"><input type="checkbox" id="mpPriv"> Private (join by code only)</label>
         <button class="btn pri">Create Room</button></form>
-      <form class="mpc" id="mpJoin"><h3>Join by code</h3><div><label class="lbl" for="mpCode">Room code</label><input class="fld" id="mpCode" maxlength="4" style="text-transform:uppercase;letter-spacing:.3em;font-size:22px" autocomplete="off"></div><button class="btn pri">Join Room</button></form>
+      <form class="mpc" id="mpJoin"><h3>Join by code</h3><div><label class="lbl" for="mpCode">Room code</label><input class="fld" id="mpCode" maxlength="4" style="text-transform:uppercase;letter-spacing:.3em;font-size:22px" autocomplete="off"></div><button class="btn pri">Join Room</button></form></div></div>
     </div>`;
     const who=()=>{if($('mpUrl'))localStorage.setItem('hc-server',$('mpUrl').value.trim());return NET.name()};
     if($('mpWho'))$('mpWho').onsubmit=e=>{e.preventDefault();who();NET.replaced=false;NET.connect()};
