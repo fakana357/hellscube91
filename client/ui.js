@@ -544,7 +544,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b
 /* ---------- room ---------- */
 const DEMONS=shuffle(['Azazel','Belial','Moloch','Lilith','Mammon','Asmodeus','Baal','Abaddon','Astaroth','Beelzebub','Leviathan','Mephisto','Paimon','Furfur','Andras','Vepar']);
 const NC=(n,x='')=>cardHTML(n,{cls:x});
-$('mBots').onclick=()=>{let k=0;R={seats:[{name:'Player',bot:0}].concat(Array.from({length:7},()=>({name:DEMONS[k++%DEMONS.length],bot:1})))};$('rSeats').value='8';show('room')};
+$('mBots').onclick=()=>{let k=0;R={seats:[{name:localStorage.getItem('hc-name')||'Player',bot:0}].concat(Array.from({length:7},()=>({name:DEMONS[k++%DEMONS.length],bot:1})))};$('rSeats').value='8';show('room')};
 $('mLib').onclick=()=>show('lib');
 function renderRoom(){
   const n=+$('rSeats').value;

@@ -262,9 +262,9 @@ select.fld{appearance:none;background:#0b0606 url("data:image/svg+xml,%3Csvg xml
 .mb{position:relative;display:flex;align-items:center;height:50px;padding:0 20px;background:transparent;border:1px solid transparent;border-left:2px solid var(--line2);color:var(--ivory);font:700 16px var(--serif);letter-spacing:.16em;text-transform:uppercase;text-align:left;transition:all .14s}
 .mb:hover:not(:disabled){border-left-color:var(--gold);background:linear-gradient(90deg,rgba(255,106,40,.18),transparent);color:var(--gold);padding-left:28px}
 .mb:disabled{opacity:.3;cursor:not-allowed}
-#mBots{height:88px;margin-bottom:12px;padding:0 26px;font-size:26px;letter-spacing:.2em;color:#1a0705;border:1px solid #ffb066;clip-path:var(--cut);
+#mMp{height:88px;margin-bottom:12px;padding:0 26px;font-size:26px;letter-spacing:.2em;color:#1a0705;border:1px solid #ffb066;clip-path:var(--cut);
  background:linear-gradient(180deg,#ff9a48 0%,#e0461a 55%,#9e200d 100%);box-shadow:0 0 30px rgba(255,90,20,.4);text-shadow:0 1px 0 rgba(255,210,160,.45)}
-#mBots:hover{padding-left:26px;color:#140403;background:linear-gradient(180deg,#ffc07a 0%,#ff6a28 55%,#b8280f 100%);box-shadow:0 0 44px rgba(255,90,20,.65)}
+#mMp:hover{padding-left:26px;color:#140403;background:linear-gradient(180deg,#ffc07a 0%,#ff6a28 55%,#b8280f 100%);box-shadow:0 0 44px rgba(255,90,20,.65)}
 #mSess{margin-top:6px}
 #mSess:empty{display:none}
 .ss{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -565,6 +565,18 @@ body.oppturn .stp.cur .lb{background:rgba(160,30,20,.35)!important;color:#ffc8bc
 .swb>.card,.lgrid .swb>.card,.pk .swb>.card,.kg .swb>.card{height:344px!important;width:auto!important;position:absolute!important;left:50%;top:50%;transform:translate(-50%,-50%) rotate(90deg)!important;transition:none}
 .swb.ccw>.card{transform:translate(-50%,-50%) rotate(-90deg)!important}
 .swb{transition:transform .12s}.lgrid .swb:hover,.kg .swb:hover,.pk .swb:hover{transform:translateY(-4px)}
+#mNick{height:auto;min-height:40px;font-size:13px;letter-spacing:.12em;color:var(--brass);border-left-color:transparent}
+#mNick b{color:var(--ivory);margin-left:8px}
+.nkin{margin-top:12px}
+.rl{display:flex;flex-direction:column;gap:8px}
+.rli{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:12px 14px;background:var(--panel);border:1px solid var(--line2);clip-path:var(--cut6)}
+.rli b{font:700 16px var(--serif);letter-spacing:.04em;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rli span{color:var(--mute);font-size:13px}
+.rli .lk{font:700 11px var(--serif);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.rli .lk.pub{color:#9fe08a}
+.rl:empty::after{content:"No rooms yet.";color:var(--mute)}
+.mpcode{user-select:all;cursor:text}
+.cpy{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 </style></head><body>
 <div id="fx"></div>
 <div id="app">
@@ -616,7 +628,8 @@ body.oppturn .stp.cur .lb{background:rgba(160,30,20,.35)!important;color:#ffc8bc
   <div id="mbg" aria-hidden="true"></div>
   <div class="mside">
     <h1>Hells Cube<small>Online</small></h1>
-    <nav><button class="mb" id="mBots">Play vs Bots</button><button class="mb" id="mMp">Multiplayer</button><button class="mb" id="mLib">Library</button><button class="mb" id="mSet">Settings</button></nav>
+    <nav><button class="mb" id="mMp">Play Multiplayer</button><button class="mb" id="mBots">Play vs Bots</button><button class="mb" id="mLib">Library</button><button class="mb" id="mSet">Settings</button></nav>
+    <button class="mb" id="mNick" title="Change nickname"></button>
     <section id="mSess"></section>
   </div>
   <div class="mart"><svg viewBox="0 0 100 100" fill="none" stroke="#ff6a28" stroke-width=".35"><circle cx="50" cy="50" r="48" stroke="#d9b46a" stroke-width=".25"/><circle cx="50" cy="50" r="43" /><circle cx="50" cy="50" r="40" stroke="#d9b46a" stroke-width=".2"/><g stroke="#d9b46a" stroke-width=".25"><path d="M94.00 50.00 L97.00 50.00"/><path d="M93.33 57.64 L96.29 58.16"/><path d="M91.35 65.05 L94.17 66.07"/><path d="M88.11 72.00 L90.70 73.50"/><path d="M83.71 78.28 L86.00 80.21"/><path d="M78.28 83.71 L80.21 86.00"/><path d="M72.00 88.11 L73.50 90.70"/><path d="M65.05 91.35 L66.07 94.17"/><path d="M57.64 93.33 L58.16 96.29"/><path d="M50.00 94.00 L50.00 97.00"/><path d="M42.36 93.33 L41.84 96.29"/><path d="M34.95 91.35 L33.93 94.17"/><path d="M28.00 88.11 L26.50 90.70"/><path d="M21.72 83.71 L19.79 86.00"/><path d="M16.29 78.28 L14.00 80.21"/><path d="M11.89 72.00 L9.30 73.50"/><path d="M8.65 65.05 L5.83 66.07"/><path d="M6.67 57.64 L3.71 58.16"/><path d="M6.00 50.00 L3.00 50.00"/><path d="M6.67 42.36 L3.71 41.84"/><path d="M8.65 34.95 L5.83 33.93"/><path d="M11.89 28.00 L9.30 26.50"/><path d="M16.29 21.72 L14.00 19.79"/><path d="M21.72 16.29 L19.79 14.00"/><path d="M28.00 11.89 L26.50 9.30"/><path d="M34.95 8.65 L33.93 5.83"/><path d="M42.36 6.67 L41.84 3.71"/><path d="M50.00 6.00 L50.00 3.00"/><path d="M57.64 6.67 L58.16 3.71"/><path d="M65.05 8.65 L66.07 5.83"/><path d="M72.00 11.89 L73.50 9.30"/><path d="M78.28 16.29 L80.21 14.00"/><path d="M83.71 21.72 L86.00 19.79"/><path d="M88.11 28.00 L90.70 26.50"/><path d="M91.35 34.95 L94.17 33.93"/><path d="M93.33 42.36 L96.29 41.84"/></g><path d="M50.00 12.00 L72.34 80.74 L13.86 38.26 L86.14 38.26 L27.66 80.74 Z" stroke-width=".5"/><circle cx="50" cy="50" r="15.5" stroke-width=".25"/><circle cx="50.00" cy="8.50" r="1.6" fill="#ff6a28" stroke="none"/><circle cx="89.47" cy="37.18" r="1.6" fill="#ff6a28" stroke="none"/><circle cx="74.39" cy="83.57" r="1.6" fill="#ff6a28" stroke="none"/><circle cx="25.61" cy="83.57" r="1.6" fill="#ff6a28" stroke="none"/><circle cx="10.53" cy="37.18" r="1.6" fill="#ff6a28" stroke="none"/></svg></div>
@@ -6296,7 +6309,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b
 /* ---------- room ---------- */
 const DEMONS=shuffle(['Azazel','Belial','Moloch','Lilith','Mammon','Asmodeus','Baal','Abaddon','Astaroth','Beelzebub','Leviathan','Mephisto','Paimon','Furfur','Andras','Vepar']);
 const NC=(n,x='')=>cardHTML(n,{cls:x});
-$('mBots').onclick=()=>{let k=0;R={seats:[{name:'Player',bot:0}].concat(Array.from({length:7},()=>({name:DEMONS[k++%DEMONS.length],bot:1})))};$('rSeats').value='8';show('room')};
+$('mBots').onclick=()=>{let k=0;R={seats:[{name:localStorage.getItem('hc-name')||'Player',bot:0}].concat(Array.from({length:7},()=>({name:DEMONS[k++%DEMONS.length],bot:1})))};$('rSeats').value='8';show('room')};
 $('mLib').onclick=()=>show('lib');
 function renderRoom(){
   const n=+$('rSeats').value;
@@ -6817,6 +6830,7 @@ const MP={me:null};
 function onNet(m){
   switch(m.t){
     case 'welcome':NET.token=m.token;localStorage.setItem('hc-token',m.token);break;
+    case 'rooms':NET.rooms=m.rooms;if(document.body.dataset.s==='mp'&&!NET.room)renderMp();break;
     case 'state':{const was=NET.room&&NET.room.stage;NET.room=m;
       if(NET.match&&!NET.match.over&&m.seats[m.you]&&m.seats[m.you].status!=='match'&&Date.now()-(NET.match.t0||0)>3000)mpMatchEnd({winner:null,you:m.you,gone:true});localStorage.setItem('hc-inroom','1');if(!was&&document.body.dataset.s==='menu'){if(m.stage==='draft'){D={mp:true}}show(m.stage==='draft'?'mp':'mp')}
       if(m.stage==='draft'&&document.body.dataset.s!=='draft'&&D&&D.mp&&D.seats)show('draft');
@@ -6846,20 +6860,23 @@ function renderMp(){
   if(!R){
     $('mpSub').textContent='Multiplayer';
     const needUrl=!/^https?:/.test(location.protocol)&&!new URLSearchParams(location.search).get('server');
-    b.innerHTML=`<div class="h2">Multiplayer</div>${msg}<div class="mpg">
-      <form class="mpc" id="mpWho"><h3>You</h3><div><label class="lbl" for="mpName">Your name</label><input class="fld" id="mpName" maxlength="24" value="${esc(NET.name())}"></div>
-        ${needUrl?`<div><label class="lbl" for="mpUrl">Server</label><input class="fld" id="mpUrl" placeholder="wss://your-app.onrender.com" value="${esc(localStorage.getItem('hc-server')||'')}"></div>`:''}</form>
+    const L=NET.rooms||[];
+    b.innerHTML=`<div class="h2">Multiplayer</div>${msg}${needUrl?`<form class="mpc" id="mpWho" style="margin-bottom:22px"><div><label class="lbl" for="mpUrl">Server</label><input class="fld" id="mpUrl" placeholder="wss://your-app.onrender.com" value="${esc(localStorage.getItem('hc-server')||'')}"></div><button class="btn">Connect</button></form>`:''}
+    <div class="mpg"><div class="mpc"><h3>Rooms</h3><div class="rl">${L.map(r=>`<div class="rli"><div><b>${esc(r.name)}</b><span>${esc(r.host)} · ${r.players} player${r.players===1?'':'s'}${r.bots?` + ${r.bots} bot${r.bots>1?'s':''}`:''} · ${r.seats} seats · ${r.stage==='lobby'?'Waiting':'Drafting / playing'}</span></div><span class="lk${r.priv?'':' pub'}">${r.priv?'Private':'Open'}</span>${r.stage!=='lobby'||!r.open?'<span class="lk">'+(r.stage!=='lobby'?'In progress':'Full')+'</span>':r.priv?'<button class="btn sm" data-pj>Enter Code</button>':`<button class="btn sm pri" data-jc="${r.code}">Join</button>`}</div>`).join('')}</div></div>
       <form class="mpc" id="mpCreate"><h3>Create a room</h3>
         <div><label class="lbl" for="mpRName">Room name</label><input class="fld" id="mpRName" maxlength="40" value="${esc(NET.name())}'s Draft"></div>
         <div><label class="lbl" for="mpSeats">Seats</label><select class="fld" id="mpSeats">${[2,3,4,5,6,7,8].map(n=>`<option${n===8?' selected':''}>${n}</option>`).join('')}</select></div>
         <div><label class="lbl" for="mpTimer">Pick timer</label><select class="fld" id="mpTimer"><option value="0">Off</option><option value="30">30 s</option><option value="45">45 s</option><option value="60" selected>60 s</option><option value="75">75 s</option></select></div>
+        <label class="chk"><input type="checkbox" id="mpPriv"> Private (join by code only)</label>
         <button class="btn pri">Create Room</button></form>
-      <form class="mpc" id="mpJoin"><h3>Join a room</h3><div><label class="lbl" for="mpCode">Room code</label><input class="fld" id="mpCode" maxlength="4" style="text-transform:uppercase;letter-spacing:.3em;font-size:22px" autocomplete="off"></div><button class="btn pri">Join Room</button></form>
+      <form class="mpc" id="mpJoin"><h3>Join by code</h3><div><label class="lbl" for="mpCode">Room code</label><input class="fld" id="mpCode" maxlength="4" style="text-transform:uppercase;letter-spacing:.3em;font-size:22px" autocomplete="off"></div><button class="btn pri">Join Room</button></form>
     </div>`;
-    const who=()=>{const n=($('mpName').value||'').trim()||'Player';localStorage.setItem('hc-name',n);if($('mpUrl'))localStorage.setItem('hc-server',$('mpUrl').value.trim());return n};
-    $('mpCreate').onsubmit=e=>{e.preventDefault();const n=who();NET.err='';NET.replaced=false;NET.send({t:'create',name:$('mpRName').value.trim(),seats:+$('mpSeats').value,timer:+$('mpTimer').value,player:n})};
+    const who=()=>{if($('mpUrl'))localStorage.setItem('hc-server',$('mpUrl').value.trim());return NET.name()};
+    if($('mpWho'))$('mpWho').onsubmit=e=>{e.preventDefault();who();NET.replaced=false;NET.connect()};
+    $('mpCreate').onsubmit=e=>{e.preventDefault();const n=who();NET.err='';NET.replaced=false;NET.send({t:'create',name:$('mpRName').value.trim(),seats:+$('mpSeats').value,timer:+$('mpTimer').value,priv:$('mpPriv').checked,player:n})};
     $('mpJoin').onsubmit=e=>{e.preventDefault();const n=who();NET.err='';NET.replaced=false;NET.send({t:'join',code:$('mpCode').value.trim().toUpperCase(),player:n})};
-    $('mpWho').onsubmit=e=>e.preventDefault();
+    b.querySelectorAll('[data-jc]').forEach(x=>x.onclick=()=>{NET.err='';NET.send({t:'join',code:x.dataset.jc,player:NET.name()})});
+    b.querySelectorAll('[data-pj]').forEach(x=>x.onclick=()=>$('mpCode').focus());
     if(!NET.ws&&NET.url()&&!NET.replaced)NET.connect();
     return;
   }
@@ -6867,7 +6884,7 @@ function renderMp(){
   const me=R.you,host=R.you===R.host;
   if(R.stage==='lobby'){
     const n=R.seats.length;
-    b.innerHTML=`<div class="room"><div class="mpc"><h3>Room code</h3><div class="mpcode">${R.code}</div>
+    b.innerHTML=`<div class="room"><div class="mpc"><h3>Room code</h3><div class="cpy"><div class="mpcode" id="mpCodeV">${R.code}</div><button class="btn sm" id="mpCopy">Copy</button></div>
       ${host?`<div><label class="lbl" for="mpSeats2">Seats</label><select class="fld" id="mpSeats2">${[2,3,4,5,6,7,8].map(k=>`<option${k===n?' selected':''}>${k}</option>`).join('')}</select></div>
       <div><label class="lbl" for="mpTimer2">Pick timer</label><select class="fld" id="mpTimer2">${[[0,'Off'],[30,'30 s'],[45,'45 s'],[60,'60 s'],[75,'75 s']].map(([v,t])=>`<option value="${v}"${v===R.timer?' selected':''}>${t}</option>`).join('')}</select></div>
       <button class="btn pri" id="mpStart" style="height:48px;font-size:14px"${R.seats.filter(Boolean).length<2?' disabled':''}>Start Draft</button>`:`<div class="ro">Waiting for the host to start the draft.</div><div class="ro">Pick timer · ${R.timer?R.timer+' s':'Off'}</div>`}
@@ -6875,6 +6892,7 @@ function renderMp(){
       <div><div class="h2">Seats · ${R.seats.filter(Boolean).length} of ${n}</div><div class="seats">${R.seats.map((s,i)=>!s?
         `<div class="seat empty"><span class="no">Seat ${i+1}</span><span class="nm">Open</span><div class="act">${host?`<button class="btn sm" data-ab="${i}">Add Bot</button>`:''}</div></div>`:
         `<div class="seat${i===me?' you':''}"><span class="no">Seat ${i+1}${s.bot?' · Bot':i===R.host?' · Host':''}</span><span class="nm"><span class="mpdot${s.connected?' on':''}"></span>${esc(s.name)}</span><div class="act">${host&&i!==R.host?`<button class="btn sm" data-kk="${i}">${s.bot?'Remove':'Kick'}</button>`:''}</div></div>`).join('')}</div></div></div>`;
+    $('mpCopy').onclick=()=>{const done=()=>{$('mpCopy').textContent='Copied';setTimeout(()=>{if($('mpCopy'))$('mpCopy').textContent='Copy'},1500)};try{navigator.clipboard.writeText(R.code).then(done,()=>{const r=document.createRange();r.selectNodeContents($('mpCodeV'));const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('copy');done()})}catch(e){}};
     if(host){$('mpSeats2').onchange=e=>NET.send({t:'seats',n:+e.target.value});$('mpTimer2').onchange=e=>NET.send({t:'timer',v:+e.target.value});$('mpStart').onclick=()=>{D={mp:true};NET.send({t:'start'})}}
     b.querySelectorAll('[data-ab]').forEach(x=>x.onclick=()=>NET.send({t:'addBot',seat:+x.dataset.ab}));
     b.querySelectorAll('[data-kk]').forEach(x=>x.onclick=()=>NET.send({t:'kick',seat:+x.dataset.kk}));
@@ -6896,7 +6914,7 @@ function renderMp(){
   if($('mpBack'))$('mpBack').onclick=()=>{if(NET.match)NET.match.away=false;show('duel')};
   b.querySelectorAll('[data-ch]').forEach(x=>x.onclick=()=>NET.send({t:'challenge',seat:+x.dataset.ch}));
 }
-$('mMp').onclick=()=>{NET.err='';NET.replaced=false;show('mp');NET.connect()};
+$('mMp').onclick=()=>{NET.err='';NET.replaced=false;show('mp');NET.connect();NET.send({t:'list'})};
 $('mpLeave').onclick=()=>modal('Leave Room','Leave this room? Bots will take over your seat.',[['Leave',()=>{NET.send({t:'leave'});NET.room=null;D=null;if(cur&&cur.mp)cur=null;renderMp()}],['Stay',()=>{}]]);
 function mpChallengePrompt(){
   const c=NET.chal[0];if(!c||document.getElementById('modal').classList.contains('on'))return;
@@ -7128,6 +7146,19 @@ function hostAct(a){
 $('dPack').addEventListener('click',e=>{if(!D||!D.mp||D.waiting)return;const c=e.target.closest('.card');if(c)NET.send({t:'sel',k:+c.dataset.k})});
 setInterval(()=>{if(NET.chal.length&&!$('modal').classList.contains('on'))mpChallengePrompt()},1000);
 if(localStorage.getItem('hc-inroom')&&NET.token)setTimeout(()=>NET.connect(),300);
+
+/* ---------- nickname ---------- */
+function nickLabel(){const b=$('mNick');if(b)b.innerHTML=`Nickname <b>${esc(localStorage.getItem('hc-name')||'')}</b>`}
+function nickDialog(first){
+  const save=()=>{const v=($('nkIn')&&$('nkIn').value||'').trim().slice(0,24);if(v){localStorage.setItem('hc-name',v);if(NET.room)NET.send({t:'rename',name:v})}else if(first&&!localStorage.getItem('hc-name'))localStorage.setItem('hc-name','Player');nickLabel()};
+  modal('Nickname',first?'Choose a nickname.':'Change your nickname.',first?[['Save',save,1]]:[['Save',save,1],['Cancel',()=>{}]]);
+  const i=document.createElement('input');i.className='fld nkin';i.id='nkIn';i.maxLength=24;i.value=localStorage.getItem('hc-name')||'';i.autocomplete='off';
+  i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const b=$('mbtn').querySelector('button');if(b)b.click()}};
+  $('mbody').appendChild(i);setTimeout(()=>i.focus(),30);
+}
+$('mNick').onclick=()=>nickDialog(false);
+nickLabel();
+if(!localStorage.getItem('hc-name'))setTimeout(()=>nickDialog(true),400);
 
 </script>
 <script>

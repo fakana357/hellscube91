@@ -36,7 +36,12 @@ function summary(room, token) {
     draft: room.draft ? { round: room.draft.round, pick: room.draft.pick, waiting: room.seats.map((s, i) => !!s && !s.bot && room.draft.choice[i] == null) } : null
   };
 }
-function broadcast(room) { for (const s of room.seats) if (s && !s.bot) send(s.token, summary(room, s.token)); }
+function broadcast(room) { for (const s of room.seats) if (s && !s.bot) send(s.token, summary(room, s.token)); listSoon(); }
+function roomList() {
+  return [...rooms.values()].map(r => { const h = r.seats[r.host]; return { code: r.priv ? null : r.code, name: r.name, host: h ? h.name.replace(/ \(bot\)$/, '') : '', players: r.seats.filter(s => s && !s.bot).length, bots: r.seats.filter(s => s && s.bot).length, seats: r.seats.length, stage: r.stage, priv: !!r.priv, open: r.stage === 'lobby' && r.seats.some(s => !s) }; });
+}
+let listT = null;
+function listSoon() { if (listT) return; listT = setTimeout(() => { listT = null; const L = { t: 'rooms', rooms: roomList() }; for (const [tk] of conns) if (!where.has(tk)) send(tk, L); }, 150); }
 
 function newSeat(name, bot, token) { return { name, bot: !!bot, token: bot ? null : token, pool: [], deck: null, sb: [], zeta: null, status: 'lobby', w: 0, l: 0, gw: 0, gl: 0, vs: null }; }
 
@@ -124,7 +129,7 @@ function handle(token, m) {
   switch (m.t) {
     case 'create': {
       leave(token);
-      const r = { code: newCode(), name: String(m.name || 'Hells Cube Draft').slice(0, 40), host: 0, stage: 'lobby', timer: Math.max(0, Math.min(300, m.timer | 0)), seats: [] };
+      const r = { code: newCode(), priv: !!m.priv, name: String(m.name || 'Hells Cube Draft').slice(0, 40), host: 0, stage: 'lobby', timer: Math.max(0, Math.min(300, m.timer | 0)), seats: [] };
       const n = Math.max(2, Math.min(8, m.seats | 0 || 8));
       r.seats = Array.from({ length: n }, () => null);
       r.seats[0] = newSeat(String(m.player || 'Player').slice(0, 24), 0, token);
@@ -141,7 +146,9 @@ function handle(token, m) {
       let nm = String(m.player || 'Player').slice(0, 24); if (r.seats.some(s => s && s.name === nm)) nm += ' ' + (k + 1);
       r.seats[k] = newSeat(nm, 0, token); where.set(token, r.code); broadcast(r); return;
     }
-    case 'leave': leave(token); send(token, { t: 'left' }); return;
+    case 'leave': leave(token); send(token, { t: 'left' }); send(token, { t: 'rooms', rooms: roomList() }); return;
+    case 'list': send(token, { t: 'rooms', rooms: roomList() }); return;
+    case 'rename': { const nm = String(m.name || '').trim().slice(0, 24); if (!nm || !room) return; const i = seatOf(room, token); if (i >= 0 && !room.seats[i].bot) { room.seats[i].name = nm; broadcast(room); } return; }
   }
   if (!room) return;
   const me = seatOf(room, token), isHost = me === room.host;
@@ -180,9 +187,9 @@ function leave(token) {
   const code = where.get(token); if (!code) return; where.delete(token);
   const room = rooms.get(code); if (!room) return;
   const i = seatOf(room, token); if (i < 0) return;
-  if (room.stage === 'lobby') { room.seats[i] = null; if (i === room.host) { const h = room.seats.findIndex(s => s && !s.bot); if (h < 0) { rooms.delete(code); return; } room.host = h; } }
+  if (room.stage === 'lobby') { room.seats[i] = null; if (i === room.host) { const h = room.seats.findIndex(s => s && !s.bot); if (h < 0) { rooms.delete(code); listSoon(); return; } room.host = h; } }
   else { const s = room.seats[i]; s.token = 'gone:' + tok(); s.bot = 1; s.name += ' (bot)'; if (room.draft) maybeAdvanceAfterDrop(room, i); const mm = room.matches && Object.entries(room.matches).find(([, x]) => x.a === i || x.b === i); if (mm) { const [id, x] = mm; endMatch(room, id, x.a === i ? x.b : x.a, null); } s.status = 'ready'; }
-  if (!room.seats.some(s => s && !s.bot)) { rooms.delete(code); return; }
+  if (!room.seats.some(s => s && !s.bot)) { rooms.delete(code); listSoon(); return; }
   broadcast(room);
 }
 function maybeAdvanceAfterDrop(room, i) { const D = room.draft; if (D.choice[i] == null) D.choice[i] = botPickIdx(D.cur[i], room.seats[i].pool); maybeAdvance(room); }
@@ -214,6 +221,7 @@ wss.on('connection', ws => {
       const old = conns.get(token); if (old && old !== ws) try { old.close(4000, 'replaced'); } catch { }
       conns.set(token, ws); clearTimeout(DISC.get(token)); DISC.delete(token);
       ws.send(JSON.stringify({ t: 'welcome', token }));
+      if (!where.has(token)) ws.send(JSON.stringify({ t: 'rooms', rooms: roomList() }));
       const code = where.get(token), room = code && rooms.get(code);
       if (room) {
         const i = seatOf(room, token);

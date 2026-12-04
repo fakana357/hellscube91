@@ -262,9 +262,9 @@ select.fld{appearance:none;background:#0b0606 url("data:image/svg+xml,%3Csvg xml
 .mb{position:relative;display:flex;align-items:center;height:50px;padding:0 20px;background:transparent;border:1px solid transparent;border-left:2px solid var(--line2);color:var(--ivory);font:700 16px var(--serif);letter-spacing:.16em;text-transform:uppercase;text-align:left;transition:all .14s}
 .mb:hover:not(:disabled){border-left-color:var(--gold);background:linear-gradient(90deg,rgba(255,106,40,.18),transparent);color:var(--gold);padding-left:28px}
 .mb:disabled{opacity:.3;cursor:not-allowed}
-#mBots{height:88px;margin-bottom:12px;padding:0 26px;font-size:26px;letter-spacing:.2em;color:#1a0705;border:1px solid #ffb066;clip-path:var(--cut);
+#mMp{height:88px;margin-bottom:12px;padding:0 26px;font-size:26px;letter-spacing:.2em;color:#1a0705;border:1px solid #ffb066;clip-path:var(--cut);
  background:linear-gradient(180deg,#ff9a48 0%,#e0461a 55%,#9e200d 100%);box-shadow:0 0 30px rgba(255,90,20,.4);text-shadow:0 1px 0 rgba(255,210,160,.45)}
-#mBots:hover{padding-left:26px;color:#140403;background:linear-gradient(180deg,#ffc07a 0%,#ff6a28 55%,#b8280f 100%);box-shadow:0 0 44px rgba(255,90,20,.65)}
+#mMp:hover{padding-left:26px;color:#140403;background:linear-gradient(180deg,#ffc07a 0%,#ff6a28 55%,#b8280f 100%);box-shadow:0 0 44px rgba(255,90,20,.65)}
 #mSess{margin-top:6px}
 #mSess:empty{display:none}
 .ss{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -565,6 +565,18 @@ body.oppturn .stp.cur .lb{background:rgba(160,30,20,.35)!important;color:#ffc8bc
 .swb>.card,.lgrid .swb>.card,.pk .swb>.card,.kg .swb>.card{height:344px!important;width:auto!important;position:absolute!important;left:50%;top:50%;transform:translate(-50%,-50%) rotate(90deg)!important;transition:none}
 .swb.ccw>.card{transform:translate(-50%,-50%) rotate(-90deg)!important}
 .swb{transition:transform .12s}.lgrid .swb:hover,.kg .swb:hover,.pk .swb:hover{transform:translateY(-4px)}
+#mNick{height:auto;min-height:40px;font-size:13px;letter-spacing:.12em;color:var(--brass);border-left-color:transparent}
+#mNick b{color:var(--ivory);margin-left:8px}
+.nkin{margin-top:12px}
+.rl{display:flex;flex-direction:column;gap:8px}
+.rli{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:12px 14px;background:var(--panel);border:1px solid var(--line2);clip-path:var(--cut6)}
+.rli b{font:700 16px var(--serif);letter-spacing:.04em;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rli span{color:var(--mute);font-size:13px}
+.rli .lk{font:700 11px var(--serif);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.rli .lk.pub{color:#9fe08a}
+.rl:empty::after{content:"No rooms yet.";color:var(--mute)}
+.mpcode{user-select:all;cursor:text}
+.cpy{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 </style></head><body>
 <div id="fx"></div>
 <div id="app">
@@ -616,7 +628,8 @@ body.oppturn .stp.cur .lb{background:rgba(160,30,20,.35)!important;color:#ffc8bc
   <div id="mbg" aria-hidden="true"></div>
   <div class="mside">
     <h1>Hells Cube<small>Online</small></h1>
-    <nav><button class="mb" id="mBots">Play vs Bots</button><button class="mb" id="mMp">Multiplayer</button><button class="mb" id="mLib">Library</button><button class="mb" id="mSet">Settings</button></nav>
+    <nav><button class="mb" id="mMp">Play Multiplayer</button><button class="mb" id="mBots">Play vs Bots</button><button class="mb" id="mLib">Library</button><button class="mb" id="mSet">Settings</button></nav>
+    <button class="mb" id="mNick" title="Change nickname"></button>
     <section id="mSess"></section>
   </div>
   <div class="mart"><svg viewBox="0 0 100 100" fill="none" stroke="#ff6a28" stroke-width=".35"><circle cx="50" cy="50" r="48" stroke="#d9b46a" stroke-width=".25"/><circle cx="50" cy="50" r="43" /><circle cx="50" cy="50" r="40" stroke="#d9b46a" stroke-width=".2"/><g stroke="#d9b46a" stroke-width=".25"><path d="M94.00 50.00 L97.00 50.00"/><path d="M93.33 57.64 L96.29 58.16"/><path d="M91.35 65.05 L94.17 66.07"/><path d="M88.11 72.00 L90.70 73.50"/><path d="M83.71 78.28 L86.00 80.21"/><path d="M78.28 83.71 L80.21 86.00"/><path d="M72.00 88.11 L73.50 90.70"/><path d="M65.05 91.35 L66.07 94.17"/><path d="M57.64 93.33 L58.16 96.29"/><path d="M50.00 94.00 L50.00 97.00"/><path d="M42.36 93.33 L41.84 96.29"/><path d="M34.95 91.35 L33.93 94.17"/><path d="M28.00 88.11 L26.50 90.70"/><path d="M21.72 83.71 L19.79 86.00"/><path d="M16.29 78.28 L14.00 80.21"/><path d="M11.89 72.00 L9.30 73.50"/><path d="M8.65 65.05 L5.83 66.07"/><path d="M6.67 57.64 L3.71 58.16"/><path d="M6.00 50.00 L3.00 50.00"/><path d="M6.67 42.36 L3.71 41.84"/><path d="M8.65 34.95 L5.83 33.93"/><path d="M11.89 28.00 L9.30 26.50"/><path d="M16.29 21.72 L14.00 19.79"/><path d="M21.72 16.29 L19.79 14.00"/><path d="M28.00 11.89 L26.50 9.30"/><path d="M34.95 8.65 L33.93 5.83"/><path d="M42.36 6.67 L41.84 3.71"/><path d="M50.00 6.00 L50.00 3.00"/><path d="M57.64 6.67 L58.16 3.71"/><path d="M65.05 8.65 L66.07 5.83"/><path d="M72.00 11.89 L73.50 9.30"/><path d="M78.28 16.29 L80.21 14.00"/><path d="M83.71 21.72 L86.00 19.79"/><path d="M88.11 28.00 L90.70 26.50"/><path d="M91.35 34.95 L94.17 33.93"/><path d="M93.33 42.36 L96.29 41.84"/></g><path d="M50.00 12.00 L72.34 80.74 L13.86 38.26 L86.14 38.26 L27.66 80.74 Z" stroke-width=".5"/><circle cx="50" cy="50" r="15.5" stroke-width=".25"/><circle cx="50.00" cy="8.50" r="1.6" fill="#ff6a28" stroke="none"/><circle cx="89.47" cy="37.18" r="1.6" fill="#ff6a28" stroke="none"/><circle cx="74.39" cy="83.57" r="1.6" fill="#ff6a28" stroke="none"/><circle cx="25.61" cy="83.57" r="1.6" fill="#ff6a28" stroke="none"/><circle cx="10.53" cy="37.18" r="1.6" fill="#ff6a28" stroke="none"/></svg></div>

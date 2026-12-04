@@ -22,6 +22,7 @@ const MP={me:null};
 function onNet(m){
   switch(m.t){
     case 'welcome':NET.token=m.token;localStorage.setItem('hc-token',m.token);break;
+    case 'rooms':NET.rooms=m.rooms;if(document.body.dataset.s==='mp'&&!NET.room)renderMp();break;
     case 'state':{const was=NET.room&&NET.room.stage;NET.room=m;
       if(NET.match&&!NET.match.over&&m.seats[m.you]&&m.seats[m.you].status!=='match'&&Date.now()-(NET.match.t0||0)>3000)mpMatchEnd({winner:null,you:m.you,gone:true});localStorage.setItem('hc-inroom','1');if(!was&&document.body.dataset.s==='menu'){if(m.stage==='draft'){D={mp:true}}show(m.stage==='draft'?'mp':'mp')}
       if(m.stage==='draft'&&document.body.dataset.s!=='draft'&&D&&D.mp&&D.seats)show('draft');
@@ -51,20 +52,23 @@ function renderMp(){
   if(!R){
     $('mpSub').textContent='Multiplayer';
     const needUrl=!/^https?:/.test(location.protocol)&&!new URLSearchParams(location.search).get('server');
-    b.innerHTML=`<div class="h2">Multiplayer</div>${msg}<div class="mpg">
-      <form class="mpc" id="mpWho"><h3>You</h3><div><label class="lbl" for="mpName">Your name</label><input class="fld" id="mpName" maxlength="24" value="${esc(NET.name())}"></div>
-        ${needUrl?`<div><label class="lbl" for="mpUrl">Server</label><input class="fld" id="mpUrl" placeholder="wss://your-app.onrender.com" value="${esc(localStorage.getItem('hc-server')||'')}"></div>`:''}</form>
+    const L=NET.rooms||[];
+    b.innerHTML=`<div class="h2">Multiplayer</div>${msg}${needUrl?`<form class="mpc" id="mpWho" style="margin-bottom:22px"><div><label class="lbl" for="mpUrl">Server</label><input class="fld" id="mpUrl" placeholder="wss://your-app.onrender.com" value="${esc(localStorage.getItem('hc-server')||'')}"></div><button class="btn">Connect</button></form>`:''}
+    <div class="mpg"><div class="mpc"><h3>Rooms</h3><div class="rl">${L.map(r=>`<div class="rli"><div><b>${esc(r.name)}</b><span>${esc(r.host)} · ${r.players} player${r.players===1?'':'s'}${r.bots?` + ${r.bots} bot${r.bots>1?'s':''}`:''} · ${r.seats} seats · ${r.stage==='lobby'?'Waiting':'Drafting / playing'}</span></div><span class="lk${r.priv?'':' pub'}">${r.priv?'Private':'Open'}</span>${r.stage!=='lobby'||!r.open?'<span class="lk">'+(r.stage!=='lobby'?'In progress':'Full')+'</span>':r.priv?'<button class="btn sm" data-pj>Enter Code</button>':`<button class="btn sm pri" data-jc="${r.code}">Join</button>`}</div>`).join('')}</div></div>
       <form class="mpc" id="mpCreate"><h3>Create a room</h3>
         <div><label class="lbl" for="mpRName">Room name</label><input class="fld" id="mpRName" maxlength="40" value="${esc(NET.name())}'s Draft"></div>
         <div><label class="lbl" for="mpSeats">Seats</label><select class="fld" id="mpSeats">${[2,3,4,5,6,7,8].map(n=>`<option${n===8?' selected':''}>${n}</option>`).join('')}</select></div>
         <div><label class="lbl" for="mpTimer">Pick timer</label><select class="fld" id="mpTimer"><option value="0">Off</option><option value="30">30 s</option><option value="45">45 s</option><option value="60" selected>60 s</option><option value="75">75 s</option></select></div>
+        <label class="chk"><input type="checkbox" id="mpPriv"> Private (join by code only)</label>
         <button class="btn pri">Create Room</button></form>
-      <form class="mpc" id="mpJoin"><h3>Join a room</h3><div><label class="lbl" for="mpCode">Room code</label><input class="fld" id="mpCode" maxlength="4" style="text-transform:uppercase;letter-spacing:.3em;font-size:22px" autocomplete="off"></div><button class="btn pri">Join Room</button></form>
+      <form class="mpc" id="mpJoin"><h3>Join by code</h3><div><label class="lbl" for="mpCode">Room code</label><input class="fld" id="mpCode" maxlength="4" style="text-transform:uppercase;letter-spacing:.3em;font-size:22px" autocomplete="off"></div><button class="btn pri">Join Room</button></form>
     </div>`;
-    const who=()=>{const n=($('mpName').value||'').trim()||'Player';localStorage.setItem('hc-name',n);if($('mpUrl'))localStorage.setItem('hc-server',$('mpUrl').value.trim());return n};
-    $('mpCreate').onsubmit=e=>{e.preventDefault();const n=who();NET.err='';NET.replaced=false;NET.send({t:'create',name:$('mpRName').value.trim(),seats:+$('mpSeats').value,timer:+$('mpTimer').value,player:n})};
+    const who=()=>{if($('mpUrl'))localStorage.setItem('hc-server',$('mpUrl').value.trim());return NET.name()};
+    if($('mpWho'))$('mpWho').onsubmit=e=>{e.preventDefault();who();NET.replaced=false;NET.connect()};
+    $('mpCreate').onsubmit=e=>{e.preventDefault();const n=who();NET.err='';NET.replaced=false;NET.send({t:'create',name:$('mpRName').value.trim(),seats:+$('mpSeats').value,timer:+$('mpTimer').value,priv:$('mpPriv').checked,player:n})};
     $('mpJoin').onsubmit=e=>{e.preventDefault();const n=who();NET.err='';NET.replaced=false;NET.send({t:'join',code:$('mpCode').value.trim().toUpperCase(),player:n})};
-    $('mpWho').onsubmit=e=>e.preventDefault();
+    b.querySelectorAll('[data-jc]').forEach(x=>x.onclick=()=>{NET.err='';NET.send({t:'join',code:x.dataset.jc,player:NET.name()})});
+    b.querySelectorAll('[data-pj]').forEach(x=>x.onclick=()=>$('mpCode').focus());
     if(!NET.ws&&NET.url()&&!NET.replaced)NET.connect();
     return;
   }
@@ -72,7 +76,7 @@ function renderMp(){
   const me=R.you,host=R.you===R.host;
   if(R.stage==='lobby'){
     const n=R.seats.length;
-    b.innerHTML=`<div class="room"><div class="mpc"><h3>Room code</h3><div class="mpcode">${R.code}</div>
+    b.innerHTML=`<div class="room"><div class="mpc"><h3>Room code</h3><div class="cpy"><div class="mpcode" id="mpCodeV">${R.code}</div><button class="btn sm" id="mpCopy">Copy</button></div>
       ${host?`<div><label class="lbl" for="mpSeats2">Seats</label><select class="fld" id="mpSeats2">${[2,3,4,5,6,7,8].map(k=>`<option${k===n?' selected':''}>${k}</option>`).join('')}</select></div>
       <div><label class="lbl" for="mpTimer2">Pick timer</label><select class="fld" id="mpTimer2">${[[0,'Off'],[30,'30 s'],[45,'45 s'],[60,'60 s'],[75,'75 s']].map(([v,t])=>`<option value="${v}"${v===R.timer?' selected':''}>${t}</option>`).join('')}</select></div>
       <button class="btn pri" id="mpStart" style="height:48px;font-size:14px"${R.seats.filter(Boolean).length<2?' disabled':''}>Start Draft</button>`:`<div class="ro">Waiting for the host to start the draft.</div><div class="ro">Pick timer · ${R.timer?R.timer+' s':'Off'}</div>`}
@@ -80,6 +84,7 @@ function renderMp(){
       <div><div class="h2">Seats · ${R.seats.filter(Boolean).length} of ${n}</div><div class="seats">${R.seats.map((s,i)=>!s?
         `<div class="seat empty"><span class="no">Seat ${i+1}</span><span class="nm">Open</span><div class="act">${host?`<button class="btn sm" data-ab="${i}">Add Bot</button>`:''}</div></div>`:
         `<div class="seat${i===me?' you':''}"><span class="no">Seat ${i+1}${s.bot?' · Bot':i===R.host?' · Host':''}</span><span class="nm"><span class="mpdot${s.connected?' on':''}"></span>${esc(s.name)}</span><div class="act">${host&&i!==R.host?`<button class="btn sm" data-kk="${i}">${s.bot?'Remove':'Kick'}</button>`:''}</div></div>`).join('')}</div></div></div>`;
+    $('mpCopy').onclick=()=>{const done=()=>{$('mpCopy').textContent='Copied';setTimeout(()=>{if($('mpCopy'))$('mpCopy').textContent='Copy'},1500)};try{navigator.clipboard.writeText(R.code).then(done,()=>{const r=document.createRange();r.selectNodeContents($('mpCodeV'));const s=getSelection();s.removeAllRanges();s.addRange(r);document.execCommand('copy');done()})}catch(e){}};
     if(host){$('mpSeats2').onchange=e=>NET.send({t:'seats',n:+e.target.value});$('mpTimer2').onchange=e=>NET.send({t:'timer',v:+e.target.value});$('mpStart').onclick=()=>{D={mp:true};NET.send({t:'start'})}}
     b.querySelectorAll('[data-ab]').forEach(x=>x.onclick=()=>NET.send({t:'addBot',seat:+x.dataset.ab}));
     b.querySelectorAll('[data-kk]').forEach(x=>x.onclick=()=>NET.send({t:'kick',seat:+x.dataset.kk}));
@@ -101,7 +106,7 @@ function renderMp(){
   if($('mpBack'))$('mpBack').onclick=()=>{if(NET.match)NET.match.away=false;show('duel')};
   b.querySelectorAll('[data-ch]').forEach(x=>x.onclick=()=>NET.send({t:'challenge',seat:+x.dataset.ch}));
 }
-$('mMp').onclick=()=>{NET.err='';NET.replaced=false;show('mp');NET.connect()};
+$('mMp').onclick=()=>{NET.err='';NET.replaced=false;show('mp');NET.connect();NET.send({t:'list'})};
 $('mpLeave').onclick=()=>modal('Leave Room','Leave this room? Bots will take over your seat.',[['Leave',()=>{NET.send({t:'leave'});NET.room=null;D=null;if(cur&&cur.mp)cur=null;renderMp()}],['Stay',()=>{}]]);
 function mpChallengePrompt(){
   const c=NET.chal[0];if(!c||document.getElementById('modal').classList.contains('on'))return;
@@ -333,3 +338,16 @@ function hostAct(a){
 $('dPack').addEventListener('click',e=>{if(!D||!D.mp||D.waiting)return;const c=e.target.closest('.card');if(c)NET.send({t:'sel',k:+c.dataset.k})});
 setInterval(()=>{if(NET.chal.length&&!$('modal').classList.contains('on'))mpChallengePrompt()},1000);
 if(localStorage.getItem('hc-inroom')&&NET.token)setTimeout(()=>NET.connect(),300);
+
+/* ---------- nickname ---------- */
+function nickLabel(){const b=$('mNick');if(b)b.innerHTML=`Nickname <b>${esc(localStorage.getItem('hc-name')||'')}</b>`}
+function nickDialog(first){
+  const save=()=>{const v=($('nkIn')&&$('nkIn').value||'').trim().slice(0,24);if(v){localStorage.setItem('hc-name',v);if(NET.room)NET.send({t:'rename',name:v})}else if(first&&!localStorage.getItem('hc-name'))localStorage.setItem('hc-name','Player');nickLabel()};
+  modal('Nickname',first?'Choose a nickname.':'Change your nickname.',first?[['Save',save,1]]:[['Save',save,1],['Cancel',()=>{}]]);
+  const i=document.createElement('input');i.className='fld nkin';i.id='nkIn';i.maxLength=24;i.value=localStorage.getItem('hc-name')||'';i.autocomplete='off';
+  i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const b=$('mbtn').querySelector('button');if(b)b.click()}};
+  $('mbody').appendChild(i);setTimeout(()=>i.focus(),30);
+}
+$('mNick').onclick=()=>nickDialog(false);
+nickLabel();
+if(!localStorage.getItem('hc-name'))setTimeout(()=>nickDialog(true),400);
