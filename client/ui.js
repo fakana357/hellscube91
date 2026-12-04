@@ -493,7 +493,7 @@ function _chatSend(v){NET.relay({op:'chat',t:v});log(`<span class="n">${esc(G.p[
 document.addEventListener('keydown',e=>{
   if($('modal').classList.contains('on')||e.target.tagName==='INPUT')return;
   if(document.body.dataset.s!=='duel')return;
-  if((e.key===' '||e.key==='1')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')&&G&&G.prio===0&&(G.stack.length||flowOf(0)==='mtgo')&&!G.ask&&!G.paying&&!G.mode){e.preventDefault();ok();return}
+  if((e.key===' '||e.key==='1')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')&&G&&(G.prio===0||G.view&&G.prio===0)&&!G.ask&&!G.paying&&!G.mode&&!G.over){e.preventDefault();ok();return}
   if(e.key==='F2'||e.key==='Enter'){e.preventDefault();const b=$('pbtns').querySelector('button[data-pri]:not(:disabled)');if(b)b.click()}
   else if(e.key==='F4'||e.key==='F6'){e.preventDefault();yieldTurn()}
   else if(e.key==='Escape'&&G&&G.ask&&(G.ask.cancel||G.ask.costCancel))answer(null);

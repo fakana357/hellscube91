@@ -92,16 +92,25 @@ renderStack=function(){
     return `<div class="si${tg}" data-sid="${s.sid}">${cardHTML(c.name,{id:c.id})}<div><span class="sl">${lbl}${s.targets?.filter(Boolean).length?' → '+s.targets.filter(Boolean).map(objLabel).join(', '):''}</span><span class="sx">${manaHTML(s.kind==='spell'?'':itemText(s))}</span></div></div>`;
   }).join('');
   const f=$('focus'),top=G.stack[G.stack.length-1];
-  f.classList.toggle('on',on);if(!on){f.innerHTML='';f.dataset.k='';return}
-  const html=G.stack.map((s,k)=>{const c=C(s.src),isTop=k===G.stack.length-1,tg=a&&a.legal.some(o=>o.t==='stack'&&o.sid===s.sid)?' tgt':'';
-    const who=s.ctrl===0?'You':esc(G.p[1].name);
-    const head=s.kind==='spell'?`${who} cast${s.ctrl===0?'':'s'}${s.copy?' a copy of':''}`:s.kind==='trigger'?`${esc(dname(chars(c).name||s.name))} triggers`:`${who} activate${s.ctrl===0?'':'s'} an ability`;
-    const tgs=(s.targets||[]).filter(Boolean);
-    const txt=isTop?`<div class="ft" title="Click to continue"><span class="fh">${head}</span><span class="fn">${esc(dname(s.name))}${s.x>0?` · X=${s.x}`:''}</span><span class="fx">${manaHTML(itemText(s)).replace(/\n/g,'<br>')}</span>${tgs.length?`<span class="fg">→ ${tgs.map(objLabel).join(', ')}</span>`:''}${G.prio===0&&!G.ask&&!G.paying&&!G.autoP?`<button class="btn pri fok">${hasActions(0)?'Resolve':'OK'}</button>`:''}</div>`:'';
-    return `<div class="si${isTop?' top':''}${s.ctrl!==0?' op':''}${tg}" data-sid="${s.sid}"><b class="sn">${k+1}</b><div class="fc">${cardHTML(c.name,{id:c.id,plain:1})}${!isTop&&tgs.length?`<span class="scap">→ ${tgs.map(objLabel).join(', ')}</span>`:''}</div>${txt}</div>`}).join('');
-  if(f.dataset.k!==html){f.innerHTML=html;f.dataset.k=html}
+  f.classList.toggle('on',on);f.classList.toggle('hid',on&&!!window.fxHidden);if(!on){f.innerHTML='';window.fxHidden=false;return}
+  if(!f.querySelector('.fitems')){f.innerHTML='<div class="fitems"></div><div class="ftw"></div><button class="fhide" title="Hide">×</button><button class="fshow">Stack · <span></span></button>'}
+  const box=f.querySelector('.fitems'),live=new Set(G.stack.map(s=>String(s.sid)));
+  for(const el of [...box.children])if(!live.has(el.dataset.sid))el.remove();
+  G.stack.forEach((s,k)=>{const c=C(s.src),isTop=k===G.stack.length-1,tg=a&&a.legal.some(o=>o.t==='stack'&&o.sid===s.sid);
+    let el=box.querySelector(`.si[data-sid="${s.sid}"]`);
+    if(!el){el=document.createElement('div');el.className='si';el.dataset.sid=s.sid;el.innerHTML=`<b class="sn"></b><div class="fc">${cardHTML(c.name,{id:c.id,plain:1})}<span class="scap"></span></div>`;box.appendChild(el)}
+    el.classList.toggle('top',isTop);el.classList.toggle('op',s.ctrl!==0);el.classList.toggle('tgt',!!tg);
+    el.querySelector('.sn').textContent=k+1;
+    const tgs=(s.targets||[]).filter(Boolean),cap=!isTop&&tgs.length?'→ '+tgs.map(objLabel).join(', '):'';const sc=el.querySelector('.scap');if(sc.innerHTML!==cap)sc.innerHTML=cap;sc.style.display=cap?'':'none';
+  });
+  const s=top,c=C(s.src),who=s.ctrl===0?'You':esc(G.p[1].name);
+  const head=s.kind==='spell'?`${who} cast${s.ctrl===0?'':'s'}${s.copy?' a copy of':''}`:s.kind==='trigger'?`${esc(dname(chars(c).name||s.name))} triggers`:`${who} activate${s.ctrl===0?'':'s'} an ability`;
+  const tgs=(s.targets||[]).filter(Boolean);
+  const ft=`<div class="ft"><span class="fh">${head}</span><span class="fn">${esc(dname(s.name))}${s.x>0?` · X=${s.x}`:''}</span><span class="fx">${manaHTML(itemText(s)).replace(/\n/g,'<br>')}</span>${tgs.length?`<span class="fg">→ ${tgs.map(objLabel).join(', ')}</span>`:''}${G.prio===0&&!G.ask&&!G.paying&&!G.autoP?`<button class="btn pri fok">${hasActions(0)?'Resolve':'OK'}</button>`:''}</div>`;
+  const w=f.querySelector('.ftw');if(w.dataset.k!==ft){w.innerHTML=ft;w.dataset.k=ft}
+  f.querySelector('.fshow span').textContent=G.stack.length;
 };
-$('focus').addEventListener('click',e=>{if(e.target.closest('.fok'))ok()});
+$('focus').addEventListener('click',e=>{if(e.target.closest('.fok'))return ok();if(e.target.closest('.fhide')){window.fxHidden=true;$('focus').classList.add('hid');drawArrows();return}if(e.target.closest('.fshow')){window.fxHidden=false;$('focus').classList.remove('hid');drawArrows()}});
 function elFor(o){
   if(!o)return null;
   if(o.t==='player')return document.querySelector(`#${o.p?'pOpp':'pYou'} .av .lf`);
@@ -114,7 +123,7 @@ function elFor(o){
 }
 function drawArrows(){
   const sv=$('arrows');document.querySelectorAll('.tgd,.srcf').forEach(e=>e.classList.remove('tgd','srcf'));
-  if(!G||document.body.dataset.s!=='duel'||!G.stack.length){sv.innerHTML='';return}
+  if(!G||document.body.dataset.s!=='duel'||!G.stack.length||window.fxHidden){sv.innerHTML='';return}
   const top=G.stack[G.stack.length-1],fc=document.querySelector('#focus .si.top .card');
   const src=C(top.src)&&C(top.src).zone==='bf'&&elFor({t:'card',id:top.src});if(src&&src.classList.contains('card'))src.classList.add('srcf');
   let p='';const col=top.ctrl===0?'#ffb066':'#ff5040';

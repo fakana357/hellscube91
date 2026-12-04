@@ -589,6 +589,20 @@ body.hascan #hand .card:not(.can){filter:brightness(.55) saturate(.6)}
 #bfYou .card.can,#combat .card.can{animation:canp 1.6s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){#hand .card.can,#bfYou .card.can{animation:none}}
 body.flow-arena .mk{display:none!important}
+/* v6: smaller left-side stack overlay, hideable, no re-animation */
+#focus{left:16px!important;transform:none!important;height:min(46%,400px)!important;max-width:min(760px,70%)!important;padding:12px!important;gap:10px!important}
+@keyframes ovin{from{opacity:0;transform:translateY(-10px)}}
+#focus .fitems{display:flex;gap:10px;align-items:flex-end;height:100%;min-width:0;overflow:hidden}
+#focus .si{animation:none!important;height:55%}#focus .si.top{height:100%}
+#focus .ftw{display:flex;align-self:stretch;min-width:0}
+#focus .ft{width:min(300px,24vw)!important}
+#focus .ft .fn{font-size:20px}#focus .ft .fx{font-size:15px}#focus .ft .fg{font-size:14px}#focus .ft .fok{font-size:15px;padding:13px 18px}
+#focus .fhide{position:absolute;top:6px;right:8px;width:26px;height:26px;border:1px solid var(--line2);background:#120909;color:var(--brass);font:700 16px/1 var(--serif);cursor:pointer;z-index:3}
+#focus .fhide:hover{border-color:var(--gold);color:var(--gold)}
+#focus .fshow{display:none}
+#focus.hid{height:auto!important;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;clip-path:none}
+#focus.hid>*{display:none}#focus.hid .fshow{display:block;padding:9px 14px;background:linear-gradient(180deg,#2a1714,#160c0c);border:1px solid var(--gold);color:var(--brass);font:700 12px var(--serif);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;clip-path:var(--cut6)}
+body.fxmin #focus{height:130px!important}
 </style></head><body>
 <div id="fx"></div>
 <div id="app">
