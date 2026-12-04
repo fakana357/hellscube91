@@ -182,9 +182,10 @@ function cardCls(c){
   if(c.tapped)k+=' tap';
   if(c.flipped)k+=' flip';
   if(c.att)k+=' attk';
+  if(c.blk!=null||(a&&a.pi===0&&a.kind==='block'&&a.pairs&&a.pairs[c.id]))k+=' blkr';
   if(a&&a.pi===0){
     if(a.kind==='target'&&a.legal.some(o=>o.t==='card'&&o.id===c.id))k+=' tgt';
-    if(a.kind==='attack'&&a.cands.includes(c.id))k+=(a.sel||[]).includes(c.id)?' sel':' can';
+    if(a.kind==='attack'&&a.cands.includes(c.id))k+=(a.sel||[]).includes(c.id)?' sel attk'+(!c.tapped&&!hasKw(c,'vigilance')?' tap':''):' can';
     if(a.kind==='block'){if(a.cands.includes(c.id))k+=a.pairs[c.id]?' sel':a.pick===c.id?' sel':' can';if(G.attackers.includes(c.id)&&a.pick)k+=' tgt'}
   }else if(c.ctrl===0&&G.prio===0&&!a&&playable(0,c).length)k+=' can';
   return k;
@@ -216,7 +217,7 @@ function render(){
     if(a.kind==='target')return setPrompt(a.prompt,cancel);
     if(a.kind==='choice')return setPrompt(a.prompt,[...a.options.map((o,k)=>[manaHTML(o),()=>answer(k),k===0]),...cancel]);
     if(a.kind==='discard')return setPrompt(`${a.prompt} (${sel.size}/${a.n})`,[['OK',()=>{const v=[...sel];sel.clear();answer(v)},1,sel.size!==a.n]]);
-    if(a.kind==='attack'){a.sel=a.sel||[];return setPrompt(`Drag attackers into the combat zone.${a.sel.length?` (${a.sel.length} attacking)`:''}`,[[a.sel.length?`Confirm attack (${a.sel.length})`:'No Attack',()=>answer(a.sel),1],['All',()=>{cHist(a);a.sel=[...a.cands];render()},0,a.sel.length===a.cands.length],['Undo',()=>{a.sel=a.hist.pop();render()},0,!(a.hist&&a.hist.length)]])}
+    if(a.kind==='attack'){a.sel=a.sel||[];return setPrompt(`Drag attackers onto the red lane.${a.sel.length?` (${a.sel.length} attacking)`:''}`,[[a.sel.length?`Confirm attack (${a.sel.length})`:'No Attack',()=>answer(a.sel),1],['All',()=>{cHist(a);a.sel=[...a.cands];render()},0,a.sel.length===a.cands.length],['Undo',()=>{a.sel=a.hist.pop();render()},0,!(a.hist&&a.hist.length)]])}
     if(a.kind==='block'){const n=Object.keys(a.pairs).length;return setPrompt(`${a.note&&!n?a.note+' ':''}Drag your creatures onto the attackers to block.${n?` (${n} blocking)`:''}`,[[n?`Confirm blocks (${n})`:'No Blocks',()=>answer(a.pairs),1],['Auto-block',()=>{cHist(a);a.pairs={...(botBlock(0)||{})};a.note=Object.keys(a.pairs).length?'':'No good blocks found.';a.pick=null;render()}],['Undo',()=>{a.pairs=a.hist.pop();a.pick=null;render()},0,!(a.hist&&a.hist.length)]])}
     if(a.kind==='cards'||a.kind==='order')return setPrompt(a.prompt,[]);
   }

@@ -73,7 +73,8 @@ const hybGen=h=>{const d=h.filter(v=>/^\d+$/.test(v)).map(Number);return d.lengt
 const hybMV=h=>{const d=h.filter(v=>/^\d+$/.test(v)).map(Number);return d.length?Math.max(...d,1):1};
 const mv=m=>{const c=parseCost((m||'').split(' // ')[0]);return (c.hr||0)/2+c.g+c.c.length+c.h.reduce((s,h)=>s+hybMV(h),0)+c.anti.length+c.any+c.half/2};
 const numPT=v=>v==null?null:/π/.test(v)?Math.PI:(parseInt(v)||0);
-const ptStr=v=>v==null?'':Math.abs(v-Math.PI)<1e-9?'π':Number.isInteger(v)?String(v):String(+v.toFixed(2));
+const SUPD='⁰¹²³⁴⁵⁶⁷⁸⁹';
+const ptStr=v=>{if(v==null)return '';if(Math.abs(v-Math.PI)<1e-9)return 'π';if(Math.abs(v)>=1e6&&isFinite(v)){const x=Math.floor(Math.log10(Math.abs(v)));return `${+(v/10**x).toFixed(2)}×10${String(x).split('').map(d=>SUPD[d]||'⁻').join('')}`}return Number.isInteger(v)?String(v):String(+v.toFixed(2))};
 
 /* ---------- instances ---------- */
 function mkCard(name,owner,zone){

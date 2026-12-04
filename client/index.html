@@ -621,6 +621,31 @@ body.myturn #bfOpp,body.oppturn #bfYou{filter:brightness(.8)}
 .cc .card{box-shadow:0 0 0 2px #000,0 10px 22px rgba(0,0,0,.9)}
 .cc .card.atk0{box-shadow:0 0 0 2px var(--gold),0 0 18px rgba(255,106,40,.75)}
 .cc.dt{outline:2px solid #ffd34d;outline-offset:2px}.cc.dh{outline:2px solid #fff3a0;background:rgba(255,211,77,.12)!important}
+/* v8: attackers stay in place; thin lane; table not pitch black */
+#mid{background:radial-gradient(ellipse 120% 90% at 50% 50%,#231210 0%,#140a09 60%,#0b0606 100%)!important}
+#combat.on::before{height:30px}
+#combat.on{overflow:visible}
+.bfr .card.sel:not(.tap):not(.attk):not(.blkr){transform:none!important}
+.bfr .card.sel.tap:not(.attk):not(.blkr){transform:rotate(90deg)!important}
+.bfr .card.attk:not(.tap){transform:translateY(var(--ady,0px))!important;z-index:2}
+.bfr .card.attk.tap{transform:translateY(var(--ady,0px)) rotate(90deg)!important;z-index:2}
+#bfYou,#bfOpp{overflow:visible!important;z-index:2}
+#combat{z-index:1}
+.bfr .card.attk{box-shadow:0 0 0 3px #ff4a2a,0 0 20px rgba(255,60,20,.8)!important}
+.bfr .card.sel:not(.attk){box-shadow:0 0 0 3px #ffd34d,0 0 18px rgba(255,211,77,.7)!important}
+.card.dt{outline:3px solid #ffd34d;outline-offset:2px}.card.dh{outline:3px solid #fff3a0;outline-offset:4px}
+#arrows line.bk{stroke:#ffd34d;stroke-width:3;stroke-dasharray:8 6;filter:drop-shadow(0 0 4px #ffd34d)}
+#arrows circle.bkd{fill:#ffd34d}
+.bfr .card.blkr:not(.tap){transform:translateY(var(--ady,0px))!important;z-index:2;box-shadow:0 0 0 3px #ffd34d,0 0 18px rgba(255,211,77,.7)!important}
+.bfr .card.blkr.tap{transform:translateY(var(--ady,0px)) rotate(90deg)!important;z-index:2}
+.bfr>*{translate:var(--adx,0px) 0}
+.ptb{position:absolute;right:-3px;bottom:-3px;z-index:4;min-width:calc(var(--cw,100px)*.5);padding:calc(var(--cw,100px)*.035) calc(var(--cw,100px)*.07);text-align:center;
+ font:800 max(13px,calc(var(--cw,100px)*.19))/1 'Barlow Condensed',sans-serif;color:#fff6e8;background:linear-gradient(180deg,#2a1816,#0d0707);border:2px solid #d9b46a;border-radius:5px;box-shadow:0 2px 6px rgba(0,0,0,.8);pointer-events:none;letter-spacing:.02em}
+.card.tap>.ptb{transform:rotate(-90deg);transform-origin:center;top:calc(var(--cw,100px)*.12);bottom:auto;right:calc(var(--cw,100px)*-.12)}
+.ptb.lg{font-size:max(11px,calc(var(--cw,100px)*.13))}
+.ptb.mod{color:#9fe08a;border-color:#7bd36c}.ptb.dmg{color:#ff8a7a;border-color:#ff4a2a}
+.ptb.lo{min-width:calc(var(--cw,100px)*.32);border-radius:50% 50% 8px 8px;border-color:#b9a7ff;color:#efe9ff;background:linear-gradient(180deg,#2a2440,#0e0b18)}
+.ptb.df{min-width:calc(var(--cw,100px)*.32);border-color:#ff9a3a}
 </style></head><body>
 <div id="fx"></div>
 <div id="app">

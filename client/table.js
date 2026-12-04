@@ -1,9 +1,9 @@
 /* ---------- Arena-style table: rows, piles, focus, menus, drag, animations ---------- */
 const MEGA=8;
-function rowOf(c){const ch=chars(c);if(ch.types.includes('Creature'))return 0;if(ch.types.includes('Land'))return 1;if(ch.types.includes('Artifact'))return 2;if(ch.types.includes('Enchantment'))return 3;return 0}
+function rowOf(c){const ch=chars(c);if(ch.types.includes('Creature'))return 0;if(ch.types.includes('Land'))return 1;if(ch.types.includes('Artifact'))return 2;if(ch.types.includes('Enchantment'))return 3;if(ch.types.includes('Planeswalker'))return 4;return 5}
 function grpKey(c,cls){
   if(G.p.some(p=>p.bf.some(id=>C(id).attached===c.id)))return 'u'+c.id;
-  if(c.attached!=null||c.blk)return 'u'+c.id;
+  if(c.attached!=null||c.blk!=null||(G.ask&&G.ask.kind==='block'&&G.ask.pairs&&G.ask.pairs[c.id]))return 'u'+c.id;
   if(G.p.some(p=>p.bf.some(id=>C(id).blk===c.id)))return 'u'+c.id;
   return [c.became||c.name,c.tapped,c.flipped,c.dmg||0,JSON.stringify(c.cnt||{}),(c.mods||[]).map(m=>m.k+':'+JSON.stringify(m.v)).join('|'),c.sick&&is(c,'Creature'),c.faceDown||0,c.token||0,cls,ptStr(chars(c).p)+'/'+ptStr(chars(c).tg)].join('~');
 }
@@ -30,37 +30,53 @@ function combatState(){
 let CS={on:false,atk:[],blk:{},ids:new Set()};
 renderBf=function(i){
   if(i===0)CS=combatState();
-  const ids=G.p[i].bf.map(C).filter(c=>!CS.ids.has(c.id));
+  const ids=G.p[i].bf.map(C);
   const top=ids.filter(c=>rowOf(c)===0),bot=ids.filter(c=>rowOf(c)>0).sort((a,b)=>rowOf(a)-rowOf(b));
   const row=a=>`<div class="bfr">${groupRow(a).map(grpHTML).join('')}</div>`;
-  $(i?'bfOpp':'bfYou').innerHTML=i?row(bot)+row(top):row(top)+row(bot);
+  const el=$(i?'bfOpp':'bfYou');el.innerHTML=i?row(bot)+row(top):row(top)+row(bot);
+  for(const ce of el.querySelectorAll('.bfr .card[data-id]')){const c=C(+ce.dataset.id);if(!c)continue;let ch;try{ch=chars(c)}catch(e){continue}
+    let h='';
+    if(ch.types.includes('Creature')&&ch.p!=null){const d=c.dmg||0,base=defOf(c.became||c.name).faces[0];const num=s=>{s=String(s??'').trim();const m=s.match(/^(-?[\d.]+)\s*[x×*]\s*10\^(-?\d+)$/);if(m)return +m[1]*10**+m[2];return /^-?\d+(\.\d+)?$/.test(s)?+s:NaN};const bp=num(base.p),bt=num(base.tg);const mod=(!isNaN(bp)&&Math.abs(ch.p-bp)>1e-9*Math.max(1,Math.abs(bp)))||(!isNaN(bt)&&Math.abs(ch.tg-bt)>1e-9*Math.max(1,Math.abs(bt)));
+      const tx=`${ptStr(ch.p)}/${ptStr(ch.tg-d)}`;h=`<b class="ptb${d?' dmg':''}${mod?' mod':''}${tx.length>6?' lg':''}">${tx.length>11?tx.slice(0,10)+'…':tx}</b>`}
+    else if(ch.types.includes('Planeswalker'))h=`<b class="ptb lo">${(c.cnt&&c.cnt.loyalty)||0}</b>`;
+    else if(ch.types.includes('Battle'))h=`<b class="ptb df">${(c.cnt&&c.cnt.defense)||0}</b>`;
+    if(h){ce.querySelector('.ptx')?.remove();ce.insertAdjacentHTML('beforeend',h)}}
 };
 function renderCombat(){
   const z=$('combat'),on=CS.on&&document.body.dataset.s==='duel';
-  z.classList.toggle('on',on);
-  if(!on){z.innerHTML='';return}
-  const me0=G.active===0;
-  const cols=[],seen=new Map();
-  for(const id of CS.atk){const at=C(id);if(!(CS.blk[id]||[]).length){const k=grpKey(at,cardCls(at));const g=seen.get(k);if(g){g.push(id);continue}const ng=[id];seen.set(k,ng);cols.push(ng)}else cols.push([id])}
-  const megaCol=g=>{const at=C(g[0]);return `<div class="cc" data-at="${g[0]}"><div class="ch">${me0?'':`<div class="mega" style="--u:var(--zc);--cw:var(--zc)" data-grp="${g.join(',')}">${instHTML(at,cardCls(at)+' atk0')}<b class="mgn">×${g.length}</b></div>`}</div><div class="ch">${me0?`<div class="mega" style="--u:var(--zc);--cw:var(--zc)" data-grp="${g.join(',')}">${instHTML(at,cardCls(at)+' atk0')}<b class="mgn">×${g.length}</b></div>`:''}</div></div>`};
-  z.innerHTML=(CS.atk.length?'':'<div class="cz0">Combat</div>')+cols.flatMap(g=>g.length>=MEGA?[megaCol(g)]:g.map(id=>colHTML(id))).join('');
-  function colHTML(id){const at=C(id),bl=(CS.blk[id]||[]).map(C);
-    const atH=instHTML(at,cardCls(at)+' atk0'),blH=bl.map(b=>instHTML(b,cardCls(b))).join('');
-    return `<div class="cc" data-at="${id}"><div class="ch">${me0?blH:atH}</div><div class="ch">${me0?atH:blH}</div></div>`}
-  const rc=cols.flatMap(g=>g.length>=MEGA?[[g[0]]]:g.map(id=>[id]));
-  const W=z.clientWidth-36,H=z.clientHeight-12,n=Math.max(1,rc.length);
-  const units=rc.reduce((s,[id])=>s+Math.max(1,(CS.blk[id]||[]).length),0)||1;
-  const half=(H-34)/2,anyUp=[...z.querySelectorAll('.cc .card')].some(c=>!c.classList.contains('tap'));
-  let w=Math.min(130,anyUp?half*.716:half,(W-14*(n-1))/(units*1.45));z.style.setProperty('--zc',Math.max(24,Math.floor(w))+'px');
+  z.classList.toggle('on',on);z.innerHTML='';
 }
 function layoutRows(){
   const mid=$('mid'),hh=$('hand').offsetHeight,avail=mid.clientHeight-39-hh,sOn=!!(G&&G.stack.length),cOn=!!CS.on,R=document.documentElement.style;
-  document.body.classList.toggle('busy',cOn);document.body.classList.toggle('fxmin',sOn&&!!G.ask&&G.ask.pi===0||!!G.paying);
-  R.setProperty('--czh',cOn?Math.round(Math.min(250,avail*.3))+'px':'0px');
+  document.body.classList.toggle('busy',false);document.body.classList.toggle('fxmin',sOn&&!!G.ask&&G.ask.pi===0||!!G.paying);
+  R.setProperty('--czh',cOn?'34px':'0px');
 }
 function placePools(){
   for(const [pid,bid,top] of [['poolY','bfYou',0],['poolO','bfOpp',1]]){const p=$(pid),b=$(bid);const w=p.innerHTML?p.offsetWidth+14:0;b.style.setProperty('--plw',w+'px');
     p.style.top=(top?b.offsetTop+10:b.offsetTop+b.offsetHeight-p.offsetHeight-10)+'px';p.style.bottom='auto'}
+}
+function laneAlign(){
+  const lane=$('combat'),on=lane.classList.contains('on');
+  document.querySelectorAll('#bfYou .bfr .card.attk,#bfOpp .bfr .card.attk,#bfYou .bfr .card.blkr,#bfOpp .bfr .card.blkr').forEach(el=>el.style.setProperty('--ady','0px'));
+  if(!on)return;const L=lane.getBoundingClientRect(),mid=(L.top+L.bottom)/2,hl=13;
+  document.querySelectorAll('#bfYou .bfr .card.attk,#bfOpp .bfr .card.attk,#bfYou .bfr .card.blkr,#bfOpp .bfr .card.blkr').forEach(el=>{
+    const r=el.getBoundingClientRect(),you=!!el.closest('#bfYou');
+    const d=you?(mid+hl)-r.top:(mid-hl)-r.bottom;
+    el.style.setProperty('--ady',Math.round(d)+'px');el.style.setProperty('--adx','0px')});
+  for(const row of document.querySelectorAll('#bfYou .bfr,#bfOpp .bfr')){
+    const items=[...row.children];items.forEach(el=>el.style.setProperty('--adx','0px'));
+    if(!row.querySelector('.card.blkr'))continue;
+    const R=row.getBoundingClientRect(),gap=8;
+    const att={};for(const at in CS.blk)CS.blk[at].forEach((b,k)=>att[b]=[+at,k,CS.blk[at].length]);
+    const L=items.map(el=>{const r=el.getBoundingClientRect(),id=el.classList.contains('card')?+el.dataset.id:null;let want=r.left+r.width/2;
+      if(id!=null&&att[id]){const [at,k,n]=att[id];const ae=document.querySelector(`#bfYou .bfr .card[data-id="${at}"],#bfOpp .bfr .card[data-id="${at}"]`);if(ae){const ar=ae.getBoundingClientRect();want=ar.left+ar.width/2+(k-(n-1)/2)*(r.width+gap)}}
+      return {el,w:r.width,cur:r.left,want}});
+    L.sort((a,b)=>a.want-b.want);let x=-1e9;
+    for(const it of L){it.left=Math.max(it.want-it.w/2,x+gap);x=it.left+it.w}
+    const over=x-(R.right-4);if(over>0)for(const it of L)it.left-=over;
+    const under=(R.left+4)-L[0].left;if(under>0)for(const it of L)it.left+=under;
+    for(const it of L)it.el.style.setProperty('--adx',Math.round(it.left-it.cur)+'px');
+  }
 }
 function fitBf(){
   for(const id of ['bfOpp','bfYou']){
@@ -75,7 +91,7 @@ function fitBf(){
     bf.style.setProperty('--cw',Math.max(12,Math.floor(w))+'px');
   }
 }
-new ResizeObserver(()=>{if(G&&document.body.dataset.s==='duel'){layoutRows();placePools();fitBf();drawArrows()}}).observe($('mid'));
+new ResizeObserver(()=>{if(G&&document.body.dataset.s==='duel'){layoutRows();placePools();fitBf();laneAlign();drawArrows()}}).observe($('mid'));
 
 /* ---------- focus on the top of the stack ---------- */
 function itemText(s){
@@ -124,7 +140,10 @@ function elFor(o){
 }
 function drawArrows(){
   const sv=$('arrows');document.querySelectorAll('.tgd,.srcf').forEach(e=>e.classList.remove('tgd','srcf'));
-  if(!G||document.body.dataset.s!=='duel'||!G.stack.length||window.fxHidden){sv.innerHTML='';return}
+  let bl='';
+  if(G&&document.body.dataset.s==='duel'&&CS.on)for(const at in CS.blk)for(const b of CS.blk[at]){const e1=elFor({t:'card',id:b}),e2=elFor({t:'card',id:+at});if(!e1||!e2)continue;const r1=e1.getBoundingClientRect(),r2=e2.getBoundingClientRect();
+    bl+=`<line x1="${r1.left+r1.width/2}" y1="${r1.top+r1.height/2}" x2="${r2.left+r2.width/2}" y2="${r2.top+r2.height/2}" class="bk"/><circle cx="${r2.left+r2.width/2}" cy="${r2.top+r2.height/2}" r="5" class="bkd"/>`}
+  if(!G||document.body.dataset.s!=='duel'||!G.stack.length||window.fxHidden){sv.innerHTML=bl;return}
   const top=G.stack[G.stack.length-1],fc=document.querySelector('#focus .si.top .card');
   const src=C(top.src)&&C(top.src).zone==='bf'&&elFor({t:'card',id:top.src});if(src&&src.classList.contains('card'))src.classList.add('srcf');
   let p='';const col=top.ctrl===0?'#ffb066':'#ff5040';
@@ -136,7 +155,7 @@ function drawArrows(){
       const b=el.getBoundingClientRect(),x2=b.left+b.width/2,y2=b.top+b.height/2;
       const mx=(x1+x2)/2,my=Math.min(y1,y2)-60;
       p+=`<path d="M${x1} ${y1} Q${mx} ${my} ${x2} ${y2}" style="color:${col};stroke:${col}"/><circle cx="${x2}" cy="${y2}" r="6" fill="${col}"/>`}}
-  sv.innerHTML=p;
+  sv.innerHTML=bl+p;
 }
 
 /* ---------- action menu ---------- */
@@ -241,7 +260,7 @@ render=function(){
   if(document.body.dataset.s!=='duel')return;
   const A=G.ask;if(A&&A.pi===0&&A.kind==='choice'&&A!==menuAsk&&inCC){menuAsk=A;showMenu(A.prompt,[...A.options.map((o,k)=>[o,()=>{if(G.ask===A)answer(k)}]),...(A.cancel?[['Cancel',()=>{if(G.ask===A)answer(null)}]]:[])],lastPt)}
   document.body.classList.toggle('hascan',!!document.querySelector('#hand .card.can'));
-  layoutRows();renderCombat();fxAfter();placePools();fitBf();const nFly=flip(old);
+  layoutRows();renderCombat();fxAfter();placePools();fitBf();laneAlign();const nFly=flip(old);
   const pr=$('prompt');pr.classList.toggle('hid',!$('ptext').innerHTML.trim()&&!$('pbtns').children.length);
   if(nFly){$('arrows').innerHTML=''}else requestAnimationFrame(drawArrows);clearTimeout(arT);arT=setTimeout(drawArrows,nFly?440:480);
 };
@@ -252,7 +271,7 @@ let cdg=null,cdEnd=0;
 document.addEventListener('pointerdown',e=>{
   if(e.button!==0||document.body.dataset.s!=='duel'||!G)return;
   const a=G.ask&&G.ask.pi===0?G.ask:null;if(!a||(a.kind!=='attack'&&a.kind!=='block'))return;
-  const el=e.target.closest('#bfYou .card[data-id],#combat .card[data-id]');if(!el)return;
+  const el=e.target.closest('#bfYou .card[data-id]');if(!el)return;
   const id=+el.dataset.id;if(!a.cands.includes(id))return;
   cdg={el,id,x:e.clientX,y:e.clientY,on:false,w:el.getBoundingClientRect().width};
 });
@@ -260,20 +279,21 @@ function cdTarget(x,y){
   const a=G.ask;const els=document.elementsFromPoint(x,y);
   const inR=(el,x,y)=>{const r=el.getBoundingClientRect();return r.height>0&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom};
   if(a.kind==='attack'){if(inR($('combat'),x,y)||inR($('bfOpp'),x,y))return {k:'in'};if(els.some(e=>e.id==='bfYou'||e.closest&&e.closest('#bfYou')))return {k:'out'};return null}
-  const cc=els.map(e=>e.closest&&e.closest('.cc[data-at]')).find(Boolean);if(cc)return {k:'blk',at:+cc.dataset.at,el:cc};
+  const ac=els.map(e=>e.closest&&e.closest('.card[data-id]')).find(el=>el&&G.attackers.includes(+el.dataset.id)&&!el.closest('#drag'));if(ac)return {k:'blk',at:+ac.dataset.id,el:ac};
+  const mg=els.map(e=>e.closest&&e.closest('.mega[data-grp]')).find(Boolean);if(mg){const id=mg.dataset.grp.split(',').map(Number).find(id=>G.attackers.includes(id));if(id)return {k:'blk',at:id,el:mg}}
   if(els.some(e=>e.id==='bfYou'||e.closest&&e.closest('#bfYou')))return {k:'out'};return null;
 }
 document.addEventListener('pointermove',e=>{
   if(!cdg)return;
   if(!cdg.on){if(Math.hypot(e.clientX-cdg.x,e.clientY-cdg.y)<10)return;cdg.on=true;zHide();const d=$('drag');d.innerHTML=instHTML(C(cdg.id));d.style.width=cdg.w+'px';d.classList.add('on','cd');cdg.el.style.opacity='.25';
-    if(G.ask.kind==='block')document.querySelectorAll('.cc[data-at]').forEach(c=>{if(canBlock(C(cdg.id),C(+c.dataset.at)))c.classList.add('dt')});else $('combat').classList.add('drop')}
+    if(G.ask.kind==='block')document.querySelectorAll('#bfOpp .card[data-id],#bfYou .card[data-id]').forEach(c=>{const id=+c.dataset.id;if(G.attackers.includes(id)&&canBlock(C(cdg.id),C(id)))c.classList.add('dt')});else $('combat').classList.add('drop')}
   const d=$('drag');d.style.left=e.clientX+'px';d.style.top=e.clientY+'px';
-  document.querySelectorAll('.cc.dh').forEach(c=>c.classList.remove('dh'));const t=cdTarget(e.clientX,e.clientY);if(t&&t.el&&t.el.classList.contains('dt'))t.el.classList.add('dh');
+  document.querySelectorAll('.dh').forEach(c=>c.classList.remove('dh'));const t=cdTarget(e.clientX,e.clientY);if(t&&t.el&&t.el.classList.contains('dt'))t.el.classList.add('dh');
 });
 document.addEventListener('pointerup',e=>{
   if(!cdg)return;const g=cdg;cdg=null;if(!g.on)return;
   cdEnd=Date.now();window.zBlock=cdEnd+1200;const d=$('drag');d.classList.remove('on','cd');d.innerHTML='';g.el.style.opacity='';
-  document.querySelectorAll('.cc.dt,.cc.dh').forEach(c=>c.classList.remove('dt','dh'));$('combat').classList.remove('drop');
+  document.querySelectorAll('.dt,.dh').forEach(c=>c.classList.remove('dt','dh'));$('combat').classList.remove('drop');
   const a=G.ask;if(!a||a.pi!==0)return;const t=cdTarget(e.clientX,e.clientY);if(!t)return render();
   const r=$('drag');flySrc={id:g.id,x:e.clientX,y:e.clientY,w:g.w};
   if(a.kind==='attack'){a.sel=a.sel||[];const has=a.sel.includes(g.id);
