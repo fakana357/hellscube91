@@ -50,12 +50,13 @@ function renderCombat(){
   const rc=cols.flatMap(g=>g.length>=MEGA?[[g[0]]]:g.map(id=>[id]));
   const W=z.clientWidth-36,H=z.clientHeight-12,n=Math.max(1,rc.length);
   const units=rc.reduce((s,[id])=>s+Math.max(1,(CS.blk[id]||[]).length),0)||1;
-  let w=Math.min(140,(H/2-8)*.716,(W-14*(n-1)-units*12)/units);z.style.setProperty('--zc',Math.max(24,Math.floor(w))+'px');
+  const half=(H-34)/2,anyUp=[...z.querySelectorAll('.cc .card')].some(c=>!c.classList.contains('tap'));
+  let w=Math.min(130,anyUp?half*.716:half,(W-14*(n-1))/(units*1.45));z.style.setProperty('--zc',Math.max(24,Math.floor(w))+'px');
 }
 function layoutRows(){
   const mid=$('mid'),hh=$('hand').offsetHeight,avail=mid.clientHeight-39-hh,sOn=!!(G&&G.stack.length),cOn=!!CS.on,R=document.documentElement.style;
   document.body.classList.toggle('busy',cOn);document.body.classList.toggle('fxmin',sOn&&!!G.ask&&G.ask.pi===0||!!G.paying);
-  R.setProperty('--czh',cOn?Math.round(Math.min(260,avail*.33))+'px':'0px');
+  R.setProperty('--czh',cOn?Math.round(Math.min(250,avail*.3))+'px':'0px');
 }
 function placePools(){
   for(const [pid,bid,top] of [['poolY','bfYou',0],['poolO','bfOpp',1]]){const p=$(pid),b=$(bid);const w=p.innerHTML?p.offsetWidth+14:0;b.style.setProperty('--plw',w+'px');
