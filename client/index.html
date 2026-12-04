@@ -646,6 +646,10 @@ body.myturn #bfOpp,body.oppturn #bfYou{filter:brightness(.8)}
 .ptb.mod{color:#9fe08a;border-color:#7bd36c}.ptb.dmg{color:#ff8a7a;border-color:#ff4a2a}
 .ptb.lo{min-width:calc(var(--cw,100px)*.32);border-radius:50% 50% 8px 8px;border-color:#b9a7ff;color:#efe9ff;background:linear-gradient(180deg,#2a2440,#0e0b18)}
 .ptb.df{min-width:calc(var(--cw,100px)*.32);border-color:#ff9a3a}
+#focus{left:50%!important;transform:translateX(-50%)!important;top:auto}
+@keyframes ovin{from{opacity:0;transform:translateX(-50%) translateY(-10px)}to{transform:translateX(-50%)}}
+#hand{z-index:6!important;overflow:visible!important}
+#bFx.off{opacity:.45}#bFx.off svg{stroke-dasharray:3 2}
 </style></head><body>
 <div id="fx"></div>
 <div id="app">
@@ -657,6 +661,7 @@ body.myturn #bfOpp,body.oppturn #bfYou{filter:brightness(.8)}
     <div id="icons">
       <button class="ib" id="bMenu" title="Game menu"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
       <button class="ib" id="bChat" title="Chat &amp; Game Log"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4 3.5V16H4Z"/></svg></button>
+      <button class="ib" id="bFx" title="Hide the spell preview"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
       <button class="ib fl" id="bFlow" title="Priority stops: Arena skips steps where you can't act; MTGO stops on every step"></button>
       <button class="ib" id="bCon" title="Concede"><svg class="i" viewBox="0 0 24 24"><path d="M6 21V3.5M6 4.5c4-2 7 2 12 0v9c-5 2-8-2-12 0"/></svg></button>
     </div>

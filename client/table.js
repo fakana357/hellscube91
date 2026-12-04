@@ -51,6 +51,8 @@ function layoutRows(){
   document.body.classList.toggle('busy',false);document.body.classList.toggle('fxmin',sOn&&!!G.ask&&G.ask.pi===0||!!G.paying);
   R.setProperty('--czh',cOn?'34px':'0px');
 }
+function placeFocus(){const f=$('focus');if(!f.classList.contains('on'))return;const a=$('bfOpp'),b=$('bfYou');const top=a.offsetTop,bot=b.offsetTop+b.offsetHeight;
+  f.style.top=Math.max(8,Math.round((top+bot)/2-f.offsetHeight/2))+'px'}
 function placePools(){
   for(const [pid,bid,top] of [['poolY','bfYou',0],['poolO','bfOpp',1]]){const p=$(pid),b=$(bid);const w=p.innerHTML?p.offsetWidth+14:0;b.style.setProperty('--plw',w+'px');
     p.style.top=(top?b.offsetTop+10:b.offsetTop+b.offsetHeight-p.offsetHeight-10)+'px';p.style.bottom='auto'}
@@ -109,7 +111,7 @@ renderStack=function(){
     return `<div class="si${tg}" data-sid="${s.sid}">${cardHTML(c.name,{id:c.id})}<div><span class="sl">${lbl}${s.targets?.filter(Boolean).length?' → '+s.targets.filter(Boolean).map(objLabel).join(', '):''}</span><span class="sx">${manaHTML(s.kind==='spell'?'':itemText(s))}</span></div></div>`;
   }).join('');
   const f=$('focus'),top=G.stack[G.stack.length-1];
-  f.classList.toggle('on',on);f.classList.toggle('hid',on&&!!window.fxHidden);if(!on){f.innerHTML='';window.fxHidden=false;return}
+  f.classList.toggle('on',on);f.classList.toggle('hid',on&&(!!window.fxHidden||localStorage.getItem('hc-fx')==='off'));if(!on){f.innerHTML='';window.fxHidden=false;return}
   if(!f.querySelector('.fitems')){f.innerHTML='<div class="fitems"></div><div class="ftw"></div><button class="fhide" title="Hide">×</button><button class="fshow">Stack · <span></span></button>'}
   const box=f.querySelector('.fitems'),live=new Set(G.stack.map(s=>String(s.sid)));
   for(const el of [...box.children])if(!live.has(el.dataset.sid))el.remove();
@@ -143,7 +145,7 @@ function drawArrows(){
   let bl='';
   if(G&&document.body.dataset.s==='duel'&&CS.on)for(const at in CS.blk)for(const b of CS.blk[at]){const e1=elFor({t:'card',id:b}),e2=elFor({t:'card',id:+at});if(!e1||!e2)continue;const r1=e1.getBoundingClientRect(),r2=e2.getBoundingClientRect();
     bl+=`<line x1="${r1.left+r1.width/2}" y1="${r1.top+r1.height/2}" x2="${r2.left+r2.width/2}" y2="${r2.top+r2.height/2}" class="bk"/><circle cx="${r2.left+r2.width/2}" cy="${r2.top+r2.height/2}" r="5" class="bkd"/>`}
-  if(!G||document.body.dataset.s!=='duel'||!G.stack.length||window.fxHidden){sv.innerHTML=bl;return}
+  if(!G||document.body.dataset.s!=='duel'||!G.stack.length||window.fxHidden||localStorage.getItem('hc-fx')==='off'){sv.innerHTML=bl;return}
   const top=G.stack[G.stack.length-1],fc=document.querySelector('#focus .si.top .card');
   const src=C(top.src)&&C(top.src).zone==='bf'&&elFor({t:'card',id:top.src});if(src&&src.classList.contains('card'))src.classList.add('srcf');
   let p='';const col=top.ctrl===0?'#ffb066':'#ff5040';
@@ -260,7 +262,8 @@ render=function(){
   if(document.body.dataset.s!=='duel')return;
   const A=G.ask;if(A&&A.pi===0&&A.kind==='choice'&&A!==menuAsk&&inCC){menuAsk=A;showMenu(A.prompt,[...A.options.map((o,k)=>[o,()=>{if(G.ask===A)answer(k)}]),...(A.cancel?[['Cancel',()=>{if(G.ask===A)answer(null)}]]:[])],lastPt)}
   document.body.classList.toggle('hascan',!!document.querySelector('#hand .card.can'));
-  layoutRows();renderCombat();fxAfter();placePools();fitBf();laneAlign();const nFly=flip(old);
+  if(G.paying&&!G.view){const P=G.paying;if(poolCovers(P.i,P.cost,P.x,P.ex))setTimeout(()=>{if(G.paying===P)payFromPool(false)},0)}
+  layoutRows();renderCombat();fxAfter();placePools();fitBf();laneAlign();placeFocus();const nFly=flip(old);
   const pr=$('prompt');pr.classList.toggle('hid',!$('ptext').innerHTML.trim()&&!$('pbtns').children.length);
   if(nFly){$('arrows').innerHTML=''}else requestAnimationFrame(drawArrows);clearTimeout(arT);arT=setTimeout(drawArrows,nFly?440:480);
 };
@@ -317,3 +320,7 @@ document.addEventListener('click',e=>{
   if(G.ask&&G.ask.pi===0&&G.ask.kind==='target')return;
   e.stopImmediatePropagation();e.preventDefault();clickCard(C(+front.dataset.id));
 },true);
+
+function fxBtn(){const off=localStorage.getItem('hc-fx')==='off';const b=$('bFx');if(b){b.classList.toggle('off',off);b.title=off?'Show the spell preview':'Hide the spell preview'}}
+$('bFx').onclick=()=>{const off=localStorage.getItem('hc-fx')==='off';localStorage.setItem('hc-fx',off?'on':'off');if(off)window.fxHidden=false;fxBtn();render()};
+fxBtn();

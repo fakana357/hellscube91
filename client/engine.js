@@ -348,11 +348,18 @@ function payPlan0(i,cost,x=0,exclude=new Set()){
   return plan;
 }
 function logP(i,m){log(m)}
+function poolCovers(i,cost,x,ex){const pl=payPlan(i,cost,x,new Set([...(ex||[]),...G.p[i].bf]));return !!pl&&!pl.life}
 function humanPay(i,cost,x,ex,cb){if(G.p[i].bot||G.diag||costEmpty(cost)){const ok=pay(i,cost,x,ex||undefined);if(!ok)logP(i,'Not enough mana.');return cb(ok)}
   if(!canPay(i,cost,x,ex||undefined)){logP(i,'Not enough mana.');return cb(false)}
+  if(poolCovers(i,cost,x,ex)){pay(i,cost,x,new Set([...(ex||[]),...G.p[i].bf]));return cb(true)}
   G.paying={i,cost,x,ex,cb};render()}
 function payFromPool(auto){const P=G.paying;if(!P)return;let ok;if(auto)ok=pay(P.i,P.cost,P.x,P.ex||undefined);else{const ex=new Set([...(P.ex||[]),...G.p[P.i].bf]);ok=pay(P.i,P.cost,P.x,ex)}if(!ok){logP(P.i,'Not enough mana in your mana pool yet.');return render()}G.paying=null;P.cb(true);render()}
 function cancelPay(){const P=G.paying;if(!P)return;G.paying=null;for(const id of Object.keys(G.manaUndo||{})){const c=C(+id);if(c&&c.ctrl===P.i&&canUndoMana(c))undoMana(c)}P.cb(false);render()}
+function remainingCost(i,k,x){const pool={...G.p[i].pool};const c=[],h=[];
+  for(const col of k.c){if(pool[col]>0)pool[col]--;else c.push(col)}
+  for(const hy of k.h){const o=hy.find(l=>pool[l]>0);if(o)pool[o]--;else h.push(hy)}
+  let left=0;for(const key in pool)if(typeof pool[key]==='number'&&key!=='HR')left+=pool[key];
+  const g=Math.max(0,(k.g||0)+(x?(k.x||0)*x:0)-left);return costText({...k,c,h,g,x:0},0)}
 function costText(k,x){let t='';if(k.x&&!x)t+='{X}'.repeat(k.x);if(k.g||(k.x&&x))t+=`{${k.g+(x?k.x*x:0)}}`;for(const c of k.c)t+=`{${c}}`;for(const h of k.h)t+=`{${h.join('/')}}`;for(const a of k.anti||[])t+=`{A${a}}`;t+='{?}'.repeat(k.any||0);t+='{½}'.repeat(k.half||0);t+='{HR}'.repeat(k.hr||0);return t||'{0}'}
 function canPay(i,cost,x=0,ex){return !!payPlan(i,cost,x,ex)}
 function pay(i,cost,x=0,ex){

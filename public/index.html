@@ -646,6 +646,10 @@ body.myturn #bfOpp,body.oppturn #bfYou{filter:brightness(.8)}
 .ptb.mod{color:#9fe08a;border-color:#7bd36c}.ptb.dmg{color:#ff8a7a;border-color:#ff4a2a}
 .ptb.lo{min-width:calc(var(--cw,100px)*.32);border-radius:50% 50% 8px 8px;border-color:#b9a7ff;color:#efe9ff;background:linear-gradient(180deg,#2a2440,#0e0b18)}
 .ptb.df{min-width:calc(var(--cw,100px)*.32);border-color:#ff9a3a}
+#focus{left:50%!important;transform:translateX(-50%)!important;top:auto}
+@keyframes ovin{from{opacity:0;transform:translateX(-50%) translateY(-10px)}to{transform:translateX(-50%)}}
+#hand{z-index:6!important;overflow:visible!important}
+#bFx.off{opacity:.45}#bFx.off svg{stroke-dasharray:3 2}
 </style></head><body>
 <div id="fx"></div>
 <div id="app">
@@ -657,6 +661,7 @@ body.myturn #bfOpp,body.oppturn #bfYou{filter:brightness(.8)}
     <div id="icons">
       <button class="ib" id="bMenu" title="Game menu"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
       <button class="ib" id="bChat" title="Chat &amp; Game Log"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4 3.5V16H4Z"/></svg></button>
+      <button class="ib" id="bFx" title="Hide the spell preview"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
       <button class="ib fl" id="bFlow" title="Priority stops: Arena skips steps where you can't act; MTGO stops on every step"></button>
       <button class="ib" id="bCon" title="Concede"><svg class="i" viewBox="0 0 24 24"><path d="M6 21V3.5M6 4.5c4-2 7 2 12 0v9c-5 2-8-2-12 0"/></svg></button>
     </div>
@@ -1120,11 +1125,18 @@ function payPlan0(i,cost,x=0,exclude=new Set()){
   return plan;
 }
 function logP(i,m){log(m)}
+function poolCovers(i,cost,x,ex){const pl=payPlan(i,cost,x,new Set([...(ex||[]),...G.p[i].bf]));return !!pl&&!pl.life}
 function humanPay(i,cost,x,ex,cb){if(G.p[i].bot||G.diag||costEmpty(cost)){const ok=pay(i,cost,x,ex||undefined);if(!ok)logP(i,'Not enough mana.');return cb(ok)}
   if(!canPay(i,cost,x,ex||undefined)){logP(i,'Not enough mana.');return cb(false)}
+  if(poolCovers(i,cost,x,ex)){pay(i,cost,x,new Set([...(ex||[]),...G.p[i].bf]));return cb(true)}
   G.paying={i,cost,x,ex,cb};render()}
 function payFromPool(auto){const P=G.paying;if(!P)return;let ok;if(auto)ok=pay(P.i,P.cost,P.x,P.ex||undefined);else{const ex=new Set([...(P.ex||[]),...G.p[P.i].bf]);ok=pay(P.i,P.cost,P.x,ex)}if(!ok){logP(P.i,'Not enough mana in your mana pool yet.');return render()}G.paying=null;P.cb(true);render()}
 function cancelPay(){const P=G.paying;if(!P)return;G.paying=null;for(const id of Object.keys(G.manaUndo||{})){const c=C(+id);if(c&&c.ctrl===P.i&&canUndoMana(c))undoMana(c)}P.cb(false);render()}
+function remainingCost(i,k,x){const pool={...G.p[i].pool};const c=[],h=[];
+  for(const col of k.c){if(pool[col]>0)pool[col]--;else c.push(col)}
+  for(const hy of k.h){const o=hy.find(l=>pool[l]>0);if(o)pool[o]--;else h.push(hy)}
+  let left=0;for(const key in pool)if(typeof pool[key]==='number'&&key!=='HR')left+=pool[key];
+  const g=Math.max(0,(k.g||0)+(x?(k.x||0)*x:0)-left);return costText({...k,c,h,g,x:0},0)}
 function costText(k,x){let t='';if(k.x&&!x)t+='{X}'.repeat(k.x);if(k.g||(k.x&&x))t+=`{${k.g+(x?k.x*x:0)}}`;for(const c of k.c)t+=`{${c}}`;for(const h of k.h)t+=`{${h.join('/')}}`;for(const a of k.anti||[])t+=`{A${a}}`;t+='{?}'.repeat(k.any||0);t+='{½}'.repeat(k.half||0);t+='{HR}'.repeat(k.hr||0);return t||'{0}'}
 function canPay(i,cost,x=0,ex){return !!payPlan(i,cost,x,ex)}
 function pay(i,cost,x=0,ex){
@@ -6061,7 +6073,7 @@ function render(){
     if(a.kind==='cards'||a.kind==='order')return setPrompt(a.prompt,[]);
   }
   if(G.paying&&!a&&G.paying.i===0){const P=G.paying;const pool=new Set([...(P.ex||[]),...G.p[0].bf]);const ready=canPay(0,P.cost,P.x,pool);
-    return setPrompt(`Pay ${manaHTML(costText(P.cost,P.x))}: tap your mana sources (click a tapped land to untap it), then pay.`,[['Pay',()=>payFromPool(false),1,!ready],['Auto-pay',()=>payFromPool(true)],['Cancel',cancelPay]])}
+    return setPrompt(`Remaining to pay: ${manaHTML(remainingCost(0,P.cost,P.x))}<br><span style="color:var(--mute);font-size:12.5px">Tap your lands; click a tapped land to untap it.</span>`,[['Auto-pay',()=>payFromPool(true),1],['Cancel',cancelPay]])}
   if(G.prio===0&&!G.autoP){
     const own=G.active===0,main=/main/.test(s.id)&&own&&!G.stack.length;
     if(own&&!G.stack.length&&ASKSTEPS.includes(s.id)&&hasActions(0)){const sk={upkeep:'Skip upkeep',main1:'Skip main phase',boc:'Skip to attacks',main2:'Skip main phase'}[s.id];
@@ -6657,6 +6669,8 @@ function layoutRows(){
   document.body.classList.toggle('busy',false);document.body.classList.toggle('fxmin',sOn&&!!G.ask&&G.ask.pi===0||!!G.paying);
   R.setProperty('--czh',cOn?'34px':'0px');
 }
+function placeFocus(){const f=$('focus');if(!f.classList.contains('on'))return;const a=$('bfOpp'),b=$('bfYou');const top=a.offsetTop,bot=b.offsetTop+b.offsetHeight;
+  f.style.top=Math.max(8,Math.round((top+bot)/2-f.offsetHeight/2))+'px'}
 function placePools(){
   for(const [pid,bid,top] of [['poolY','bfYou',0],['poolO','bfOpp',1]]){const p=$(pid),b=$(bid);const w=p.innerHTML?p.offsetWidth+14:0;b.style.setProperty('--plw',w+'px');
     p.style.top=(top?b.offsetTop+10:b.offsetTop+b.offsetHeight-p.offsetHeight-10)+'px';p.style.bottom='auto'}
@@ -6715,7 +6729,7 @@ renderStack=function(){
     return `<div class="si${tg}" data-sid="${s.sid}">${cardHTML(c.name,{id:c.id})}<div><span class="sl">${lbl}${s.targets?.filter(Boolean).length?' → '+s.targets.filter(Boolean).map(objLabel).join(', '):''}</span><span class="sx">${manaHTML(s.kind==='spell'?'':itemText(s))}</span></div></div>`;
   }).join('');
   const f=$('focus'),top=G.stack[G.stack.length-1];
-  f.classList.toggle('on',on);f.classList.toggle('hid',on&&!!window.fxHidden);if(!on){f.innerHTML='';window.fxHidden=false;return}
+  f.classList.toggle('on',on);f.classList.toggle('hid',on&&(!!window.fxHidden||localStorage.getItem('hc-fx')==='off'));if(!on){f.innerHTML='';window.fxHidden=false;return}
   if(!f.querySelector('.fitems')){f.innerHTML='<div class="fitems"></div><div class="ftw"></div><button class="fhide" title="Hide">×</button><button class="fshow">Stack · <span></span></button>'}
   const box=f.querySelector('.fitems'),live=new Set(G.stack.map(s=>String(s.sid)));
   for(const el of [...box.children])if(!live.has(el.dataset.sid))el.remove();
@@ -6749,7 +6763,7 @@ function drawArrows(){
   let bl='';
   if(G&&document.body.dataset.s==='duel'&&CS.on)for(const at in CS.blk)for(const b of CS.blk[at]){const e1=elFor({t:'card',id:b}),e2=elFor({t:'card',id:+at});if(!e1||!e2)continue;const r1=e1.getBoundingClientRect(),r2=e2.getBoundingClientRect();
     bl+=`<line x1="${r1.left+r1.width/2}" y1="${r1.top+r1.height/2}" x2="${r2.left+r2.width/2}" y2="${r2.top+r2.height/2}" class="bk"/><circle cx="${r2.left+r2.width/2}" cy="${r2.top+r2.height/2}" r="5" class="bkd"/>`}
-  if(!G||document.body.dataset.s!=='duel'||!G.stack.length||window.fxHidden){sv.innerHTML=bl;return}
+  if(!G||document.body.dataset.s!=='duel'||!G.stack.length||window.fxHidden||localStorage.getItem('hc-fx')==='off'){sv.innerHTML=bl;return}
   const top=G.stack[G.stack.length-1],fc=document.querySelector('#focus .si.top .card');
   const src=C(top.src)&&C(top.src).zone==='bf'&&elFor({t:'card',id:top.src});if(src&&src.classList.contains('card'))src.classList.add('srcf');
   let p='';const col=top.ctrl===0?'#ffb066':'#ff5040';
@@ -6866,7 +6880,8 @@ render=function(){
   if(document.body.dataset.s!=='duel')return;
   const A=G.ask;if(A&&A.pi===0&&A.kind==='choice'&&A!==menuAsk&&inCC){menuAsk=A;showMenu(A.prompt,[...A.options.map((o,k)=>[o,()=>{if(G.ask===A)answer(k)}]),...(A.cancel?[['Cancel',()=>{if(G.ask===A)answer(null)}]]:[])],lastPt)}
   document.body.classList.toggle('hascan',!!document.querySelector('#hand .card.can'));
-  layoutRows();renderCombat();fxAfter();placePools();fitBf();laneAlign();const nFly=flip(old);
+  if(G.paying&&!G.view){const P=G.paying;if(poolCovers(P.i,P.cost,P.x,P.ex))setTimeout(()=>{if(G.paying===P)payFromPool(false)},0)}
+  layoutRows();renderCombat();fxAfter();placePools();fitBf();laneAlign();placeFocus();const nFly=flip(old);
   const pr=$('prompt');pr.classList.toggle('hid',!$('ptext').innerHTML.trim()&&!$('pbtns').children.length);
   if(nFly){$('arrows').innerHTML=''}else requestAnimationFrame(drawArrows);clearTimeout(arT);arT=setTimeout(drawArrows,nFly?440:480);
 };
@@ -6923,6 +6938,10 @@ document.addEventListener('click',e=>{
   if(G.ask&&G.ask.pi===0&&G.ask.kind==='target')return;
   e.stopImmediatePropagation();e.preventDefault();clickCard(C(+front.dataset.id));
 },true);
+
+function fxBtn(){const off=localStorage.getItem('hc-fx')==='off';const b=$('bFx');if(b){b.classList.toggle('off',off);b.title=off?'Show the spell preview':'Hide the spell preview'}}
+$('bFx').onclick=()=>{const off=localStorage.getItem('hc-fx')==='off';localStorage.setItem('hc-fx',off?'on':'off');if(off)window.fxHidden=false;fxBtn();render()};
+fxBtn();
 
 </script>
 <script>

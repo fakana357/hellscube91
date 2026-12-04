@@ -222,7 +222,7 @@ function render(){
     if(a.kind==='cards'||a.kind==='order')return setPrompt(a.prompt,[]);
   }
   if(G.paying&&!a&&G.paying.i===0){const P=G.paying;const pool=new Set([...(P.ex||[]),...G.p[0].bf]);const ready=canPay(0,P.cost,P.x,pool);
-    return setPrompt(`Pay ${manaHTML(costText(P.cost,P.x))}: tap your mana sources (click a tapped land to untap it), then pay.`,[['Pay',()=>payFromPool(false),1,!ready],['Auto-pay',()=>payFromPool(true)],['Cancel',cancelPay]])}
+    return setPrompt(`Remaining to pay: ${manaHTML(remainingCost(0,P.cost,P.x))}<br><span style="color:var(--mute);font-size:12.5px">Tap your lands; click a tapped land to untap it.</span>`,[['Auto-pay',()=>payFromPool(true),1],['Cancel',cancelPay]])}
   if(G.prio===0&&!G.autoP){
     const own=G.active===0,main=/main/.test(s.id)&&own&&!G.stack.length;
     if(own&&!G.stack.length&&ASKSTEPS.includes(s.id)&&hasActions(0)){const sk={upkeep:'Skip upkeep',main1:'Skip main phase',boc:'Skip to attacks',main2:'Skip main phase'}[s.id];
