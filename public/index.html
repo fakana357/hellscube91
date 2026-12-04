@@ -646,10 +646,11 @@ body.myturn #bfOpp,body.oppturn #bfYou{filter:brightness(.8)}
 .ptb.mod{color:#9fe08a;border-color:#7bd36c}.ptb.dmg{color:#ff8a7a;border-color:#ff4a2a}
 .ptb.lo{min-width:calc(var(--cw,100px)*.32);border-radius:50% 50% 8px 8px;border-color:#b9a7ff;color:#efe9ff;background:linear-gradient(180deg,#2a2440,#0e0b18)}
 .ptb.df{min-width:calc(var(--cw,100px)*.32);border-color:#ff9a3a}
-#focus{left:50%!important;transform:translateX(-50%)!important;top:auto}
-@keyframes ovin{from{opacity:0;transform:translateX(-50%) translateY(-10px)}to{transform:translateX(-50%)}}
+#focus{left:16px!important;transform:none!important}
+@keyframes ovin{from{opacity:0;translate:-10px 0}}
 #hand{z-index:6!important;overflow:visible!important}
 #bFx.off{opacity:.45}#bFx.off svg{stroke-dasharray:3 2}
+.card.flying{box-shadow:0 18px 40px rgba(0,0,0,.8)!important;animation:none!important;transition:none!important}
 </style></head><body>
 <div id="fx"></div>
 <div id="app">
@@ -6849,7 +6850,17 @@ document.addEventListener('click',e=>{if(Date.now()-dragEnd<250&&e.target.closes
 /* ---------- animations: cards fly between hand, stack and table ---------- */
 let menuAsk=null,inCC=false,lastCC=0,lastPt={x:0,y:0},arT=null,flySrc=null,lastTurnKey='',prevDmg={},prevLife=[null,null];
 const FLYSEL='#focus .card[data-id],#combat .card[data-id],#hand .card[data-id],#bfYou .card[data-id],#bfOpp .card[data-id]';
-function snap(){const m=new Map();for(const el of document.querySelectorAll(FLYSEL)){const r=el.getBoundingClientRect();if(r.width)m.set(el.dataset.id,{x:r.left+r.width/2,y:r.top+r.height/2,w:r.width})}return m}
+const contOf=el=>{const c=el.closest('#hand,#bfYou,#bfOpp,#focus,#combat');return c?c.id:''};
+function snap(){const m=new Map();for(const el of document.querySelectorAll(FLYSEL)){const r=el.getBoundingClientRect();if(r.width)m.set(el.dataset.id,{x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,c:contOf(el)})}return m}
+function flyClone(el,r,dx,dy,s){
+  const cl=el.cloneNode(true);cl.removeAttribute('data-id');cl.querySelectorAll('[data-id]').forEach(x=>x.removeAttribute('data-id'));
+  const cs=getComputedStyle(el);
+  Object.assign(cl.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',margin:'0',zIndex:60,pointerEvents:'none',transform:'none',translate:'0px 0px',rotate:el.classList.contains('tap')?'90deg':'0deg'});
+  if(el.classList.contains('tap')){const w=el.offsetWidth,h=el.offsetHeight;Object.assign(cl.style,{width:w+'px',height:h+'px',left:(r.left+r.width/2-w/2)+'px',top:(r.top+r.height/2-h/2)+'px'})}
+  cl.classList.add('flying');document.body.appendChild(cl);el.style.visibility='hidden';
+  const an=cl.animate([{translate:`${dx}px ${dy}px`,scale:String(s)},{translate:'0px 0px',scale:'1'}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)'});
+  const done=()=>{cl.remove();el.style.visibility=''};an.onfinish=done;an.oncancel=done;setTimeout(done,700);
+}
 function flip(old){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return 0;
   let nf=0;const oppR=$('pOpp').getBoundingClientRect(),seen=new Set();
@@ -6860,7 +6871,7 @@ function flip(old){
     if(!o&&flySrc&&String(flySrc.id)===id)o={x:flySrc.x,y:flySrc.y,w:flySrc.w};
     if(!o){const c=C(+id);if(c&&c.ctrl===1&&!el.closest('#hand')&&old.size)o={x:oppR.left+oppR.width/2,y:oppR.top+oppR.height/2,w:r.width*.4};else continue}
     const dx=o.x-nx,dy=o.y-ny;if(Math.abs(dx)<3&&Math.abs(dy)<3)continue;
-    nf++;el.animate([{translate:`${dx}px ${dy}px`,scale:String(Math.max(.2,Math.min(3,o.w/r.width))),zIndex:20},{translate:'0px 0px',scale:'1',zIndex:20}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)'});
+    nf++;if(o.c!==contOf(el))flyClone(el,r,dx,dy,Math.max(.2,Math.min(3,o.w/r.width)));else el.animate([{translate:`${dx}px ${dy}px`},{translate:'0px 0px'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'});
   }
   flySrc=null;return nf;
 }
