@@ -227,7 +227,7 @@ function render(){
     if(own&&!G.stack.length&&ASKSTEPS.includes(s.id)&&hasActions(0)){const sk={upkeep:'Skip upkeep',main1:'Skip main phase',boc:'Skip to attacks',main2:'Skip main phase'}[s.id];
       return setPrompt('',[[sk,ok,1]])}
     if(G.stack.length){const can=hasActions(0);return setPrompt(can?'You can respond.':'',[[can?'Resolve':'OK',ok,1]])}
-    return setPrompt('',[['Pass',ok,1]]);
+    return setPrompt('',[[flowOf(0)==='mtgo'&&!hasActions(0)?'OK':'Pass',ok,1]]);
   }
   setPrompt('',[]);
 }
@@ -493,7 +493,7 @@ function _chatSend(v){NET.relay({op:'chat',t:v});log(`<span class="n">${esc(G.p[
 document.addEventListener('keydown',e=>{
   if($('modal').classList.contains('on')||e.target.tagName==='INPUT')return;
   if(document.body.dataset.s!=='duel')return;
-  if((e.key===' '||e.key==='1')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')&&G&&G.prio===0&&G.stack.length&&!G.ask&&!G.paying){e.preventDefault();ok();return}
+  if((e.key===' '||e.key==='1')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')&&G&&G.prio===0&&(G.stack.length||flowOf(0)==='mtgo')&&!G.ask&&!G.paying&&!G.mode){e.preventDefault();ok();return}
   if(e.key==='F2'||e.key==='Enter'){e.preventDefault();const b=$('pbtns').querySelector('button[data-pri]:not(:disabled)');if(b)b.click()}
   else if(e.key==='F4'||e.key==='F6'){e.preventDefault();yieldTurn()}
   else if(e.key==='Escape'&&G&&G.ask&&(G.ask.cancel||G.ask.costCancel))answer(null);
@@ -755,3 +755,9 @@ $('lWip').addEventListener('change',e=>{LIBF.wip=e.target.checked;renderLib()});
 loadSS();show('menu');
 const safeName=n=>(n.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/^[ .]+|[ .]+$/g,'').slice(0,120))||'card';
 $('mSet').onclick=()=>show('set');
+
+function flowBtn(){const b=$('bFlow');if(b)b.textContent=(localStorage.getItem('hc-flow')||'arena')==='mtgo'?'MTGO':'ARENA'}
+$('bFlow').onclick=()=>{const v=(localStorage.getItem('hc-flow')||'arena')==='arena'?'mtgo':'arena';localStorage.setItem('hc-flow',v);flowBtn();
+  if(G&&G.view&&typeof NET!=='undefined')NET.relay({op:'flow',v});
+  else if(G&&G.prio===0&&!G.ask&&!G.paying&&!G.mode&&!G.over&&!G.stack.length&&v==='arena'&&!G.diag)give(0);else if(G)render()};
+flowBtn();

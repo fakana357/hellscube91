@@ -230,6 +230,7 @@ render=function(){
   render0();
   if(document.body.dataset.s!=='duel')return;
   const A=G.ask;if(A&&A.pi===0&&A.kind==='choice'&&A!==menuAsk&&inCC){menuAsk=A;showMenu(A.prompt,[...A.options.map((o,k)=>[o,()=>{if(G.ask===A)answer(k)}]),...(A.cancel?[['Cancel',()=>{if(G.ask===A)answer(null)}]]:[])],lastPt)}
+  document.body.classList.toggle('hascan',!!document.querySelector('#hand .card.can'));
   layoutRows();renderCombat();fxAfter();placePools();fitBf();const nFly=flip(old);
   const pr=$('prompt');pr.classList.toggle('hid',!$('ptext').innerHTML.trim()&&!$('pbtns').children.length);
   if(nFly){$('arrows').innerHTML=''}else requestAnimationFrame(drawArrows);clearTimeout(arT);arT=setTimeout(drawArrows,nFly?440:480);

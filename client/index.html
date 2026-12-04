@@ -579,6 +579,15 @@ body.oppturn .stp.cur .lb{background:rgba(160,30,20,.35)!important;color:#ffc8bc
 .cpy{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #mMp{font:400 54px/1 'Pirata One',serif!important;letter-spacing:.05em!important;text-transform:none!important;justify-content:center;padding:0 26px!important}
 .rli.you{border-color:var(--gold)}
+#bFlow{flex:1.6;font:700 10px/1 var(--serif);letter-spacing:.1em}
+/* playable cards stand out */
+@keyframes canp{0%,100%{box-shadow:0 0 0 3px #ffb066,0 0 18px 3px rgba(255,110,30,.75)}50%{box-shadow:0 0 0 3px #ffe0a0,0 0 30px 8px rgba(255,140,40,.95)}}
+#hand .card.can{transform:translateY(-10px);animation:canp 1.6s ease-in-out infinite;z-index:1}
+#hand .card.can:hover{transform:translateY(-18px)}
+#hand .card.can::before{content:"";position:absolute;inset:-2px;border-radius:inherit;border:2px solid #ffd08a;pointer-events:none;z-index:3}
+body.hascan #hand .card:not(.can){filter:brightness(.55) saturate(.6)}
+#bfYou .card.can,#combat .card.can{animation:canp 1.6s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){#hand .card.can,#bfYou .card.can{animation:none}}
 </style></head><body>
 <div id="fx"></div>
 <div id="app">
@@ -590,6 +599,7 @@ body.oppturn .stp.cur .lb{background:rgba(160,30,20,.35)!important;color:#ffc8bc
     <div id="icons">
       <button class="ib" id="bMenu" title="Game menu"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
       <button class="ib" id="bChat" title="Chat &amp; Game Log"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4 3.5V16H4Z"/></svg></button>
+      <button class="ib fl" id="bFlow" title="Priority stops: Arena skips steps where you can't act; MTGO stops on every step"></button>
       <button class="ib" id="bCon" title="Concede"><svg class="i" viewBox="0 0 24 24"><path d="M6 21V3.5M6 4.5c4-2 7 2 12 0v9c-5 2-8-2-12 0"/></svg></button>
     </div>
   </div>
@@ -630,7 +640,7 @@ body.oppturn .stp.cur .lb{background:rgba(160,30,20,.35)!important;color:#ffc8bc
   <div id="mbg" aria-hidden="true"></div>
   <div class="mside">
     <h1>Hells Cube<small>Online</small></h1>
-    <nav><button class="mb" id="mMp">Play</button><button class="mb" id="mBots">Play vs Bots</button><button class="mb" id="mLib">Library</button><button class="mb" id="mSet" hidden>Settings</button></nav>
+    <nav><button class="mb" id="mMp">Play</button><button class="mb" id="mBots">Play vs Bots</button><button class="mb" id="mLib">Library</button><button class="mb" id="mSet" style="display:none">Settings</button></nav>
     <button class="mb" id="mNick" title="Change nickname"></button>
     <section id="mSess"></section>
   </div>

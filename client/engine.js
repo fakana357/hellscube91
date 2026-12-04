@@ -611,14 +611,17 @@ function give(i){
   if(G.p[i].bot){G.autoP=false;render();botT=later(()=>botPriority(i),320);return}
   if(!G.stack.length)G.ackSeen=null;
   const yl=i===0?G.auto:G.auto1,seen=G.ackSeen&&G.ackSeen[i];
-  const ms=yl&&yl===G.turn?140:G.stack.length?(!hasActions(i)&&seen&&seen.includes(ackKey(G.stack[G.stack.length-1]))?350:0):(autoPass(i)?140:0);
-  G.autoP=ms>0;render();
+  const ms=yl&&yl===G.turn?140:G.stack.length?(!hasActions(i)&&seen&&seen.includes(ackKey(G.stack[G.stack.length-1]))?350:0):(autoPass(i)?(flowOf(i)==='arena'?1:140):0);
+  G.autoP=ms>0;if(ms!==1)render();
   if(ms)botT=later(()=>pass(i),ms);
 }
 const ASKSTEPS=['upkeep','main1','boc','main2'];
 function hasActions(i){const P=G.p[i];for(const c of [...P.hand,...P.bf,...P.gy,...P.ex,...(P.cmd||[]),...(P.lib.length?[P.lib[P.lib.length-1]]:[])].map(C))for(const o of playable(i,c))if(o.kind!=='ability'||!abilities(c)[o.key]?.mana)return true;return false}
+const flowOf=i=>(i===0?(typeof localStorage!=='undefined'&&localStorage.getItem('hc-flow'))||'arena':(G.p[i].flow||'arena'));
 function autoPass(i=0){
   const yl=i===0?G.auto:G.auto1;if(yl&&yl===G.turn)return true;
+  if(flowOf(i)==='mtgo')return false;
+  if(G.active===i&&['upkeep','main1','main2'].includes(STEPS[G.step].id))return false;
   if(!hasActions(i))return true;
   if(G.active===i&&ASKSTEPS.includes(STEPS[G.step].id))return false;
   const st=i===0?stops:(G.p[i].stops?{y:new Set(G.p[i].stops.y),o:new Set(G.p[i].stops.o)}:stops);

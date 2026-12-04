@@ -579,6 +579,15 @@ body.oppturn .stp.cur .lb{background:rgba(160,30,20,.35)!important;color:#ffc8bc
 .cpy{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #mMp{font:400 54px/1 'Pirata One',serif!important;letter-spacing:.05em!important;text-transform:none!important;justify-content:center;padding:0 26px!important}
 .rli.you{border-color:var(--gold)}
+#bFlow{flex:1.6;font:700 10px/1 var(--serif);letter-spacing:.1em}
+/* playable cards stand out */
+@keyframes canp{0%,100%{box-shadow:0 0 0 3px #ffb066,0 0 18px 3px rgba(255,110,30,.75)}50%{box-shadow:0 0 0 3px #ffe0a0,0 0 30px 8px rgba(255,140,40,.95)}}
+#hand .card.can{transform:translateY(-10px);animation:canp 1.6s ease-in-out infinite;z-index:1}
+#hand .card.can:hover{transform:translateY(-18px)}
+#hand .card.can::before{content:"";position:absolute;inset:-2px;border-radius:inherit;border:2px solid #ffd08a;pointer-events:none;z-index:3}
+body.hascan #hand .card:not(.can){filter:brightness(.55) saturate(.6)}
+#bfYou .card.can,#combat .card.can{animation:canp 1.6s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){#hand .card.can,#bfYou .card.can{animation:none}}
 </style></head><body>
 <div id="fx"></div>
 <div id="app">
@@ -590,6 +599,7 @@ body.oppturn .stp.cur .lb{background:rgba(160,30,20,.35)!important;color:#ffc8bc
     <div id="icons">
       <button class="ib" id="bMenu" title="Game menu"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
       <button class="ib" id="bChat" title="Chat &amp; Game Log"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4 3.5V16H4Z"/></svg></button>
+      <button class="ib fl" id="bFlow" title="Priority stops: Arena skips steps where you can't act; MTGO stops on every step"></button>
       <button class="ib" id="bCon" title="Concede"><svg class="i" viewBox="0 0 24 24"><path d="M6 21V3.5M6 4.5c4-2 7 2 12 0v9c-5 2-8-2-12 0"/></svg></button>
     </div>
   </div>
@@ -630,7 +640,7 @@ body.oppturn .stp.cur .lb{background:rgba(160,30,20,.35)!important;color:#ffc8bc
   <div id="mbg" aria-hidden="true"></div>
   <div class="mside">
     <h1>Hells Cube<small>Online</small></h1>
-    <nav><button class="mb" id="mMp">Play</button><button class="mb" id="mBots">Play vs Bots</button><button class="mb" id="mLib">Library</button><button class="mb" id="mSet" hidden>Settings</button></nav>
+    <nav><button class="mb" id="mMp">Play</button><button class="mb" id="mBots">Play vs Bots</button><button class="mb" id="mLib">Library</button><button class="mb" id="mSet" style="display:none">Settings</button></nav>
     <button class="mb" id="mNick" title="Change nickname"></button>
     <section id="mSess"></section>
   </div>
@@ -1315,14 +1325,17 @@ function give(i){
   if(G.p[i].bot){G.autoP=false;render();botT=later(()=>botPriority(i),320);return}
   if(!G.stack.length)G.ackSeen=null;
   const yl=i===0?G.auto:G.auto1,seen=G.ackSeen&&G.ackSeen[i];
-  const ms=yl&&yl===G.turn?140:G.stack.length?(!hasActions(i)&&seen&&seen.includes(ackKey(G.stack[G.stack.length-1]))?350:0):(autoPass(i)?140:0);
-  G.autoP=ms>0;render();
+  const ms=yl&&yl===G.turn?140:G.stack.length?(!hasActions(i)&&seen&&seen.includes(ackKey(G.stack[G.stack.length-1]))?350:0):(autoPass(i)?(flowOf(i)==='arena'?1:140):0);
+  G.autoP=ms>0;if(ms!==1)render();
   if(ms)botT=later(()=>pass(i),ms);
 }
 const ASKSTEPS=['upkeep','main1','boc','main2'];
 function hasActions(i){const P=G.p[i];for(const c of [...P.hand,...P.bf,...P.gy,...P.ex,...(P.cmd||[]),...(P.lib.length?[P.lib[P.lib.length-1]]:[])].map(C))for(const o of playable(i,c))if(o.kind!=='ability'||!abilities(c)[o.key]?.mana)return true;return false}
+const flowOf=i=>(i===0?(typeof localStorage!=='undefined'&&localStorage.getItem('hc-flow'))||'arena':(G.p[i].flow||'arena'));
 function autoPass(i=0){
   const yl=i===0?G.auto:G.auto1;if(yl&&yl===G.turn)return true;
+  if(flowOf(i)==='mtgo')return false;
+  if(G.active===i&&['upkeep','main1','main2'].includes(STEPS[G.step].id))return false;
   if(!hasActions(i))return true;
   if(G.active===i&&ASKSTEPS.includes(STEPS[G.step].id))return false;
   const st=i===0?stops:(G.p[i].stops?{y:new Set(G.p[i].stops.y),o:new Set(G.p[i].stops.o)}:stops);
@@ -5994,7 +6007,7 @@ function render(){
     if(own&&!G.stack.length&&ASKSTEPS.includes(s.id)&&hasActions(0)){const sk={upkeep:'Skip upkeep',main1:'Skip main phase',boc:'Skip to attacks',main2:'Skip main phase'}[s.id];
       return setPrompt('',[[sk,ok,1]])}
     if(G.stack.length){const can=hasActions(0);return setPrompt(can?'You can respond.':'',[[can?'Resolve':'OK',ok,1]])}
-    return setPrompt('',[['Pass',ok,1]]);
+    return setPrompt('',[[flowOf(0)==='mtgo'&&!hasActions(0)?'OK':'Pass',ok,1]]);
   }
   setPrompt('',[]);
 }
@@ -6260,7 +6273,7 @@ function _chatSend(v){NET.relay({op:'chat',t:v});log(`<span class="n">${esc(G.p[
 document.addEventListener('keydown',e=>{
   if($('modal').classList.contains('on')||e.target.tagName==='INPUT')return;
   if(document.body.dataset.s!=='duel')return;
-  if((e.key===' '||e.key==='1')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')&&G&&G.prio===0&&G.stack.length&&!G.ask&&!G.paying){e.preventDefault();ok();return}
+  if((e.key===' '||e.key==='1')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')&&G&&G.prio===0&&(G.stack.length||flowOf(0)==='mtgo')&&!G.ask&&!G.paying&&!G.mode){e.preventDefault();ok();return}
   if(e.key==='F2'||e.key==='Enter'){e.preventDefault();const b=$('pbtns').querySelector('button[data-pri]:not(:disabled)');if(b)b.click()}
   else if(e.key==='F4'||e.key==='F6'){e.preventDefault();yieldTurn()}
   else if(e.key==='Escape'&&G&&G.ask&&(G.ask.cancel||G.ask.costCancel))answer(null);
@@ -6523,6 +6536,12 @@ loadSS();show('menu');
 const safeName=n=>(n.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/^[ .]+|[ .]+$/g,'').slice(0,120))||'card';
 $('mSet').onclick=()=>show('set');
 
+function flowBtn(){const b=$('bFlow');if(b)b.textContent=(localStorage.getItem('hc-flow')||'arena')==='mtgo'?'MTGO':'ARENA'}
+$('bFlow').onclick=()=>{const v=(localStorage.getItem('hc-flow')||'arena')==='arena'?'mtgo':'arena';localStorage.setItem('hc-flow',v);flowBtn();
+  if(G&&G.view&&typeof NET!=='undefined')NET.relay({op:'flow',v});
+  else if(G&&G.prio===0&&!G.ask&&!G.paying&&!G.mode&&!G.over&&!G.stack.length&&v==='arena'&&!G.diag)give(0);else if(G)render()};
+flowBtn();
+
 </script>
 <script>
 /* ---------- Arena-style table: rows, piles, focus, menus, drag, animations ---------- */
@@ -6757,6 +6776,7 @@ render=function(){
   render0();
   if(document.body.dataset.s!=='duel')return;
   const A=G.ask;if(A&&A.pi===0&&A.kind==='choice'&&A!==menuAsk&&inCC){menuAsk=A;showMenu(A.prompt,[...A.options.map((o,k)=>[o,()=>{if(G.ask===A)answer(k)}]),...(A.cancel?[['Cancel',()=>{if(G.ask===A)answer(null)}]]:[])],lastPt)}
+  document.body.classList.toggle('hascan',!!document.querySelector('#hand .card.can'));
   layoutRows();renderCombat();fxAfter();placePools();fitBf();const nFly=flip(old);
   const pr=$('prompt');pr.classList.toggle('hid',!$('ptext').innerHTML.trim()&&!$('pbtns').children.length);
   if(nFly){$('arrows').innerHTML=''}else requestAnimationFrame(drawArrows);clearTimeout(arT);arT=setTimeout(drawArrows,nFly?440:480);
@@ -6984,7 +7004,7 @@ function mpMatch(m){
   const R=NET.room,me=R.seats[R.you];
   if(m.bot){const b=autoBuild(m.oppPool);NET.match.opp={deck:deckList(b),sb:m.oppPool.filter(n=>!b.main.includes(n)),name:m.oppName};return mpNextGame()}
   if(m.host){NET.match.waitDeck=true;modal('Match',`Starting your match against ${m.oppName}…`,[['OK',()=>{}]]);if(m.resume)NET.relay({op:'needDeck'})}
-  else{const b=cur.build;NET.relay({op:'deck',deck:deckList(b),sb:b.side.slice(),zeta:MP.zeta||null,name:me.name,stops:{y:[...stops.y],o:[...stops.o]}});modal('Match',`Starting your match against ${m.oppName}…`,[['OK',()=>{}]])}
+  else{const b=cur.build;NET.relay({op:'deck',deck:deckList(b),sb:b.side.slice(),zeta:MP.zeta||null,name:me.name,flow:localStorage.getItem('hc-flow')||'arena',stops:{y:[...stops.y],o:[...stops.o]}});modal('Match',`Starting your match against ${m.oppName}…`,[['OK',()=>{}]])}
 }
 function mpNextGame(){
   const M=NET.match,R=NET.room,me=R.seats[R.you],b=cur.build;M.game++;try{localStorage.setItem('hc-match',JSON.stringify({id:M.id,wins:M.wins,game:M.game}))}catch(e){}
@@ -6993,7 +7013,7 @@ function mpNextGame(){
   const restarted=!!M.resumed;M.resumed=false;
   newGame({me:me.name,opp:M.oppName,deck:deckList(b),sb:b.side.slice(),oppDeck:M.opp.deck,oppSb:M.opp.sb,zeta:MP.zeta||null,oppZeta:M.opp.zeta||null,remote:!M.bot,mp:true,game:M.game,
     gid:Math.random().toString(36).slice(2),lostPrev:M.game>1&&M.lastLoser!=null?[M.lastLoser===0,M.lastLoser===1]:null,label:`${R.name} · Vs. ${M.oppName}`});
-  if(!M.bot&&M.opp.stops)G.p[1].stops=M.opp.stops;
+  if(!M.bot&&M.opp.stops)G.p[1].stops=M.opp.stops;if(!M.bot&&M.opp.flow)G.p[1].flow=M.opp.flow;
   if(restarted){log('<i>You reconnected; this game restarted. The match score is kept.</i>');NET.relay({op:'restarted'})}
   snapNow();
 }
@@ -7078,9 +7098,10 @@ render=function(){_renderNet();if(G&&G.opts&&G.opts.remote&&!G.view)queueSnap()}
 function onRelay(d){
   if(!d)return;const M=NET.match;
   switch(d.op){
-    case 'deck':if(M&&M.host){M.opp={deck:d.deck,sb:d.sb,zeta:d.zeta,name:d.name,stops:d.stops};M.waitDeck=false;if(G&&G.opts&&G.opts.mp&&M.game){if(!G.over)snapNow()}else mpNextGame()}break;
+    case 'deck':if(M&&M.host){M.opp={deck:d.deck,sb:d.sb,zeta:d.zeta,name:d.name,stops:d.stops,flow:d.flow};M.waitDeck=false;if(G&&G.opts&&G.opts.mp&&M.game){if(!G.over)snapNow()}else mpNextGame()}break;
     case 'needSnap':if(M&&M.host)snapNow();break;
     case 'note':if(M)_logNet(`<span class="n">${esc(M.oppName)}</span> ${esc(String(d.t).slice(0,80))}`);break;
+    case 'flow':if(M&&M.host&&G&&G.p&&G.p[1]&&G.opts&&G.opts.remote){G.p[1].flow=d.v;if(M.opp)M.opp.flow=d.v;if(G.prio===1&&!G.ask&&!G.paying&&!G.stack.length&&d.v==='arena')give(1)}break;
     case 'stops':if(M&&M.host&&M.opp){M.opp.stops=d.stops;if(G&&G.p&&G.p[1]&&G.opts&&G.opts.remote)G.p[1].stops=d.stops}break;
     case 'chat':if(G&&!G.view&&M)_logNet(`<span class="n">${esc(M.oppName)}</span>: ${esc(String(d.t).slice(0,300))}`);break;
     case 'newGame':if(G&&G.view||!G||!G.opts||!G.opts.mp){$('log').innerHTML=''}break;

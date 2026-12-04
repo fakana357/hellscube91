@@ -174,7 +174,7 @@ function mpMatch(m){
   const R=NET.room,me=R.seats[R.you];
   if(m.bot){const b=autoBuild(m.oppPool);NET.match.opp={deck:deckList(b),sb:m.oppPool.filter(n=>!b.main.includes(n)),name:m.oppName};return mpNextGame()}
   if(m.host){NET.match.waitDeck=true;modal('Match',`Starting your match against ${m.oppName}…`,[['OK',()=>{}]]);if(m.resume)NET.relay({op:'needDeck'})}
-  else{const b=cur.build;NET.relay({op:'deck',deck:deckList(b),sb:b.side.slice(),zeta:MP.zeta||null,name:me.name,stops:{y:[...stops.y],o:[...stops.o]}});modal('Match',`Starting your match against ${m.oppName}…`,[['OK',()=>{}]])}
+  else{const b=cur.build;NET.relay({op:'deck',deck:deckList(b),sb:b.side.slice(),zeta:MP.zeta||null,name:me.name,flow:localStorage.getItem('hc-flow')||'arena',stops:{y:[...stops.y],o:[...stops.o]}});modal('Match',`Starting your match against ${m.oppName}…`,[['OK',()=>{}]])}
 }
 function mpNextGame(){
   const M=NET.match,R=NET.room,me=R.seats[R.you],b=cur.build;M.game++;try{localStorage.setItem('hc-match',JSON.stringify({id:M.id,wins:M.wins,game:M.game}))}catch(e){}
@@ -183,7 +183,7 @@ function mpNextGame(){
   const restarted=!!M.resumed;M.resumed=false;
   newGame({me:me.name,opp:M.oppName,deck:deckList(b),sb:b.side.slice(),oppDeck:M.opp.deck,oppSb:M.opp.sb,zeta:MP.zeta||null,oppZeta:M.opp.zeta||null,remote:!M.bot,mp:true,game:M.game,
     gid:Math.random().toString(36).slice(2),lostPrev:M.game>1&&M.lastLoser!=null?[M.lastLoser===0,M.lastLoser===1]:null,label:`${R.name} · Vs. ${M.oppName}`});
-  if(!M.bot&&M.opp.stops)G.p[1].stops=M.opp.stops;
+  if(!M.bot&&M.opp.stops)G.p[1].stops=M.opp.stops;if(!M.bot&&M.opp.flow)G.p[1].flow=M.opp.flow;
   if(restarted){log('<i>You reconnected; this game restarted. The match score is kept.</i>');NET.relay({op:'restarted'})}
   snapNow();
 }
@@ -268,9 +268,10 @@ render=function(){_renderNet();if(G&&G.opts&&G.opts.remote&&!G.view)queueSnap()}
 function onRelay(d){
   if(!d)return;const M=NET.match;
   switch(d.op){
-    case 'deck':if(M&&M.host){M.opp={deck:d.deck,sb:d.sb,zeta:d.zeta,name:d.name,stops:d.stops};M.waitDeck=false;if(G&&G.opts&&G.opts.mp&&M.game){if(!G.over)snapNow()}else mpNextGame()}break;
+    case 'deck':if(M&&M.host){M.opp={deck:d.deck,sb:d.sb,zeta:d.zeta,name:d.name,stops:d.stops,flow:d.flow};M.waitDeck=false;if(G&&G.opts&&G.opts.mp&&M.game){if(!G.over)snapNow()}else mpNextGame()}break;
     case 'needSnap':if(M&&M.host)snapNow();break;
     case 'note':if(M)_logNet(`<span class="n">${esc(M.oppName)}</span> ${esc(String(d.t).slice(0,80))}`);break;
+    case 'flow':if(M&&M.host&&G&&G.p&&G.p[1]&&G.opts&&G.opts.remote){G.p[1].flow=d.v;if(M.opp)M.opp.flow=d.v;if(G.prio===1&&!G.ask&&!G.paying&&!G.stack.length&&d.v==='arena')give(1)}break;
     case 'stops':if(M&&M.host&&M.opp){M.opp.stops=d.stops;if(G&&G.p&&G.p[1]&&G.opts&&G.opts.remote)G.p[1].stops=d.stops}break;
     case 'chat':if(G&&!G.view&&M)_logNet(`<span class="n">${esc(M.oppName)}</span>: ${esc(String(d.t).slice(0,300))}`);break;
     case 'newGame':if(G&&G.view||!G||!G.opts||!G.opts.mp){$('log').innerHTML=''}break;
