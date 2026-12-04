@@ -187,7 +187,7 @@ function cardCls(c){
     if(a.kind==='target'&&a.legal.some(o=>o.t==='card'&&o.id===c.id))k+=' tgt';
     if(a.kind==='attack'&&a.cands.includes(c.id))k+=(a.sel||[]).includes(c.id)?' sel attk'+(!c.tapped&&!hasKw(c,'vigilance')?' tap':''):' can';
     if(a.kind==='block'){if(a.cands.includes(c.id))k+=a.pairs[c.id]?' sel':a.pick===c.id?' sel':' can';if(G.attackers.includes(c.id)&&a.pick)k+=' tgt'}
-  }else if(c.ctrl===0&&G.prio===0&&!a&&playable(0,c).length)k+=' can';
+  }else if(c.ctrl===0&&G.prio===0&&!a){const pl=playable(0,c);if(G.paying?pl.length:pl.some(o=>!isManaOpt(c,o)))k+=' can'}
   return k;
 }
 function renderBf(i){

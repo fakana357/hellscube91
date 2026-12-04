@@ -365,7 +365,7 @@ table.st{width:100%;border-collapse:collapse;font:600 15px var(--serif)}
 .bfr .card.tap{margin:0 calc(var(--cw)*.198)!important}
 .pile{position:relative;flex:none;height:calc(var(--cw)/.716);width:calc(var(--u) + var(--u)*.16*(var(--n) - 1))}
 .pile>.card{position:absolute;top:0;left:calc((var(--n) - 1 - var(--k))*var(--u)*.16 + (var(--u) - var(--cw))/2);margin:0!important}
-.pile>.card:hover{z-index:3}
+
 .mega{position:relative;flex:none;height:calc(var(--cw)/.716);width:calc(var(--u) + 10px);display:grid;place-items:center}
 .mega::before,.mega::after{content:"";position:absolute;width:var(--cw);height:calc(var(--cw)/.716);border-radius:5%/3.5%;background:#1a0f0d;border:1px solid var(--gold2);left:calc((var(--u) - var(--cw))/2 + 10px);top:-6px}
 .mega::after{left:calc((var(--u) - var(--cw))/2 + 5px);top:-3px}
@@ -6026,7 +6026,7 @@ function cardCls(c){
     if(a.kind==='target'&&a.legal.some(o=>o.t==='card'&&o.id===c.id))k+=' tgt';
     if(a.kind==='attack'&&a.cands.includes(c.id))k+=(a.sel||[]).includes(c.id)?' sel attk'+(!c.tapped&&!hasKw(c,'vigilance')?' tap':''):' can';
     if(a.kind==='block'){if(a.cands.includes(c.id))k+=a.pairs[c.id]?' sel':a.pick===c.id?' sel':' can';if(G.attackers.includes(c.id)&&a.pick)k+=' tgt'}
-  }else if(c.ctrl===0&&G.prio===0&&!a&&playable(0,c).length)k+=' can';
+  }else if(c.ctrl===0&&G.prio===0&&!a){const pl=playable(0,c);if(G.paying?pl.length:pl.some(o=>!isManaOpt(c,o)))k+=' can'}
   return k;
 }
 function renderBf(i){
@@ -6915,6 +6915,14 @@ document.addEventListener('click',e=>{if(e.target.closest('#bfYou .card,#hand .c
 function flagCC(pt){lastPt=pt;inCC=true;setTimeout(()=>{inCC=false},0)}
 
 document.addEventListener('click',e=>{if(G&&G.ask&&G.ask.pi===0&&G.ask.kind==='target'&&e.target.closest('.card,.av,.si')){window.zBlock=Date.now()+1500;zHide()}},true);
+
+/* clicks on a pile always act on its front card */
+document.addEventListener('click',e=>{
+  const p=e.target.closest('.bfr>.pile');if(!p||document.body.dataset.s!=='duel'||!G)return;
+  const front=p.lastElementChild,el=e.target.closest('.card[data-id]');if(!front||!el||el===front)return;
+  if(G.ask&&G.ask.pi===0&&G.ask.kind==='target')return;
+  e.stopImmediatePropagation();e.preventDefault();clickCard(C(+front.dataset.id));
+},true);
 
 </script>
 <script>

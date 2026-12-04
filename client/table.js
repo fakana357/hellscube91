@@ -309,3 +309,11 @@ document.addEventListener('click',e=>{if(e.target.closest('#bfYou .card,#hand .c
 function flagCC(pt){lastPt=pt;inCC=true;setTimeout(()=>{inCC=false},0)}
 
 document.addEventListener('click',e=>{if(G&&G.ask&&G.ask.pi===0&&G.ask.kind==='target'&&e.target.closest('.card,.av,.si')){window.zBlock=Date.now()+1500;zHide()}},true);
+
+/* clicks on a pile always act on its front card */
+document.addEventListener('click',e=>{
+  const p=e.target.closest('.bfr>.pile');if(!p||document.body.dataset.s!=='duel'||!G)return;
+  const front=p.lastElementChild,el=e.target.closest('.card[data-id]');if(!front||!el||el===front)return;
+  if(G.ask&&G.ask.pi===0&&G.ask.kind==='target')return;
+  e.stopImmediatePropagation();e.preventDefault();clickCard(C(+front.dataset.id));
+},true);
