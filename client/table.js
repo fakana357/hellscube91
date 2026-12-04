@@ -51,8 +51,9 @@ function layoutRows(){
   document.body.classList.toggle('busy',false);document.body.classList.toggle('fxmin',sOn&&!!G.ask&&G.ask.pi===0||!!G.paying);
   R.setProperty('--czh',cOn?'34px':'0px');
 }
-function placeFocus(){const f=$('focus');if(!f.classList.contains('on'))return;const a=$('bfOpp'),b=$('bfYou');const top=a.offsetTop,bot=b.offsetTop+b.offsetHeight;
-  f.style.top=Math.max(8,Math.round((top+bot)/2-f.offsetHeight/2))+'px'}
+function placeFocus(){const f=$('focus');if(!f.classList.contains('on'))return;const P=(f.offsetParent||document.body).getBoundingClientRect(),c=$('combat').getBoundingClientRect(),a=$('bfOpp').getBoundingClientRect(),b=$('bfYou').getBoundingClientRect();
+  const mid=c.top+c.height/2-P.top,h=f.offsetHeight,lo=b.bottom-P.top-h-8;
+  f.style.setProperty('top',Math.round(Math.max(8,Math.min(mid-h/2,lo)))+'px','important')}
 function placePools(){
   for(const [pid,bid,top] of [['poolY','bfYou',0],['poolO','bfOpp',1]]){const p=$(pid),b=$(bid);const w=p.innerHTML?p.offsetWidth+14:0;b.style.setProperty('--plw',w+'px');
     p.style.top=(top?b.offsetTop+10:b.offsetTop+b.offsetHeight-p.offsetHeight-10)+'px';p.style.bottom='auto'}
@@ -111,8 +112,8 @@ renderStack=function(){
     return `<div class="si${tg}" data-sid="${s.sid}">${cardHTML(c.name,{id:c.id})}<div><span class="sl">${lbl}${s.targets?.filter(Boolean).length?' → '+s.targets.filter(Boolean).map(objLabel).join(', '):''}</span><span class="sx">${manaHTML(s.kind==='spell'?'':itemText(s))}</span></div></div>`;
   }).join('');
   const f=$('focus'),top=G.stack[G.stack.length-1];
-  f.classList.toggle('on',on);f.classList.toggle('hid',on&&(!!window.fxHidden||localStorage.getItem('hc-fx')==='off'));if(!on){f.innerHTML='';window.fxHidden=false;return}
-  if(!f.querySelector('.fitems')){f.innerHTML='<div class="fitems"></div><div class="ftw"></div><button class="fhide" title="Hide">×</button><button class="fshow">Stack · <span></span></button>'}
+  f.classList.toggle('on',on);f.classList.toggle('hid',on&&(!!window.fxHidden||localStorage.getItem('hc-fx')==='off'));if(!on){f.innerHTML='';window.fxHidden=false;window.fxFade=false;return}
+  if(!f.querySelector('.fitems')){f.innerHTML='<div class="fitems"></div><div class="ftw"></div><button class="fhide">Hide</button><button class="fshow">Stack · <span></span></button>'}
   const box=f.querySelector('.fitems'),live=new Set(G.stack.map(s=>String(s.sid)));
   for(const el of [...box.children])if(!live.has(el.dataset.sid))el.remove();
   G.stack.forEach((s,k)=>{const c=C(s.src),isTop=k===G.stack.length-1,tg=a&&a.legal.some(o=>o.t==='stack'&&o.sid===s.sid);
@@ -126,10 +127,10 @@ renderStack=function(){
   const head=s.kind==='spell'?`${who} cast${s.ctrl===0?'':'s'}${s.copy?' a copy of':''}`:s.kind==='trigger'?`${esc(dname(chars(c).name||s.name))} triggers`:`${who} activate${s.ctrl===0?'':'s'} an ability`;
   const tgs=(s.targets||[]).filter(Boolean);
   const ft=`<div class="ft"><span class="fh">${head}</span><span class="fn">${esc(dname(s.name))}${s.x>0?` · X=${s.x}`:''}</span><span class="fx">${manaHTML(itemText(s)).replace(/\n/g,'<br>')}</span>${tgs.length?`<span class="fg">→ ${tgs.map(objLabel).join(', ')}</span>`:''}${G.prio===0&&!G.ask&&!G.paying&&!G.autoP?`<button class="btn pri fok">${hasActions(0)?'Resolve':'OK'}</button>`:''}</div>`;
-  const w=f.querySelector('.ftw');if(w.dataset.k!==ft){w.innerHTML=ft;w.dataset.k=ft}
+  f.classList.toggle('fade',!!window.fxFade);f.querySelector('.fhide').textContent=window.fxFade?'Show':'Hide';const w=f.querySelector('.ftw');if(w.dataset.k!==ft){w.innerHTML=ft;w.dataset.k=ft}
   f.querySelector('.fshow span').textContent=G.stack.length;
 };
-$('focus').addEventListener('click',e=>{if(e.target.closest('.fok'))return ok();if(e.target.closest('.fhide')){window.fxHidden=true;$('focus').classList.add('hid');drawArrows();return}if(e.target.closest('.fshow')){window.fxHidden=false;$('focus').classList.remove('hid');drawArrows()}});
+$('focus').addEventListener('click',e=>{if(e.target.closest('.fok'))return ok();if(e.target.closest('.fhide')){const f=$('focus');window.fxFade=!f.classList.contains('fade');f.classList.toggle('fade',window.fxFade);e.target.closest('.fhide').textContent=window.fxFade?'Show':'Hide';return}if(e.target.closest('.fshow')){window.fxHidden=false;$('focus').classList.remove('hid');drawArrows()}});
 function elFor(o){
   if(!o)return null;
   if(o.t==='player')return document.querySelector(`#${o.p?'pOpp':'pYou'} .av .lf`);
